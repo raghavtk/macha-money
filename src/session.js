@@ -3,13 +3,15 @@
 // undo is a matter of putting an old one back.
 
 import { randomBytes } from 'node:crypto';
-import { Refusal, paused, running, teamOf, timerOf, withTimer } from './basics.js';
+import { Refusal, paused, playerOf, running, teamOf, timerOf, withTimer } from './basics.js';
 import { COLOURS, MAX_NAME, apply, createGame, defaultTeams } from './game.js';
 import { maxWager } from './stakes.js';
 import { fromLetters } from './views.js';
 
 const HISTORY_LIMIT = 80;
 const MAX_ANSWER = 60;
+// Stakes and answers belong to one question, so these start with none.
+const CLEARS_DRAFTS = ['round', 'stakesPick', 'stakesSwap', 'newGame'];
 const freshDrafts = () => ({ wagers: {}, orders: {}, answers: {}, ready: {} });
 
 export class Session {
@@ -28,6 +30,7 @@ export class Session {
     this.notice = store.notice ?? null;
     this.hostKey = saved?.hostKey ?? randomBytes(9).toString('base64url');
     this.muted = saved?.muted ?? false;
+    this.buzzers = saved?.buzzers ?? true;
     this.address = saved?.address ?? null;
     this.counter = saved?.counter ?? 0;
     this.rev = saved?.rev ?? 0;
@@ -61,6 +64,7 @@ export class Session {
     switch (message.type) {
       case 'undo': return this.undo(message.entry);
       case 'mute': this.muted = Boolean(message.on); break;
+      case 'buzzers': this.buzzers = Boolean(message.on); break;
       case 'address': this.address = String(message.ip ?? ''); break;
       case 'teamCount': this.setTeamCount(message.count); break;
       case 'team': this.editTeam(message); break;
@@ -82,7 +86,7 @@ export class Session {
   }
 
   act(action) {
-    if (!this.content && action.type !== 'newGame') throw new Refusal('Fix the questions file first.');
+    if (!this.content && action.type !== 'newGame') throw new Refusal('Fix the questions first.');
     const now = this.clock();
     const env = {
       content: this.content,
@@ -104,9 +108,8 @@ export class Session {
       });
       if (this.history.length > HISTORY_LIMIT) this.history.shift();
     }
-    // Stakes belong to one category, so a new question starts with none.
-    if (['round', 'finalPick', 'newGame'].includes(action.type)) this.drafts = freshDrafts();
-    if (action.type === 'finalNext') this.drafts = { ...this.drafts, ready: {} };
+    if (CLEARS_DRAFTS.includes(action.type)) this.drafts = freshDrafts();
+    if (action.type === 'stakesNext') this.drafts = { ...this.drafts, ready: {} };
     this.game = game;
     this.rev += 1;
     this.cue = { ...cue, id: env.nextId() };
@@ -118,6 +121,7 @@ export class Session {
     const at = this.history.findIndex((entry) => entry.id === entryId);
     if (at === -1) throw new Refusal('That has already been undone.');
     const entry = this.history[at];
+    const cleared = this.history.slice(at).find(({ type }) => CLEARS_DRAFTS.includes(type));
     this.history = this.history.slice(0, at);
 
     const now = this.clock();
@@ -131,8 +135,8 @@ export class Session {
     const runOn = entry.ran && (Boolean(entry.game.clue) || Boolean(timerOf(this.game)?.endsAt));
     this.game = { ...entry.game, teams };
     if (runOn) this.game = withTimer(this.game, (timer) => running(timer, now));
-    if (entry.type === 'newGame') this.drafts = entry.drafts;
-    if (this.game.phase === 'final') this.drafts = { ...this.drafts, ready: {} };
+    if (cleared) this.drafts = cleared.drafts;
+    if (this.game.phase === 'stakes') this.drafts = { ...this.drafts, ready: {} };
 
     if (this.game.clue) {
       // A new round number makes phones that still show the old screen harmless.
@@ -171,6 +175,7 @@ export class Session {
   // -------------------------------------------------------------- phones
 
   phone(client, message) {
+    if (!this.buzzers && message.type !== 'join') throw new Refusal('The buzzers are off.');
     switch (message.type) {
       case 'join':
         client.team = this.game.teams.some((team) => team.id === message.team) ? message.team : null;
@@ -204,9 +209,9 @@ export class Session {
 
   setOrder(team, { letters, letter, on }) {
     this.inStep('order', team);
-    let order = Array.isArray(letters) ? fromLetters(this.game.final, letters) : [];
+    let order = Array.isArray(letters) ? fromLetters(this.game.stakes, letters) : [];
     if (letter !== undefined) {
-      const [item] = fromLetters(this.game.final, [letter]);
+      const [item] = fromLetters(this.game.stakes, [letter]);
       const before = this.drafts.orders[team] ?? [];
       if (before.includes(item) === Boolean(on)) return;
       order = on ? [...before, item] : before.filter((other) => other !== item);
@@ -223,20 +228,20 @@ export class Session {
   }
 
   setReady(team, on) {
-    teamOf(this.game, team);
-    if (!['wager', 'order', 'answer'].includes(this.game.final?.step)) throw new Refusal('There is nothing to lock in.');
+    playerOf(this.game, team);
+    if (!['wager', 'order', 'answer'].includes(this.game.stakes?.step)) throw new Refusal('There is nothing to lock in.');
     this.drafts = { ...this.drafts, ready: { ...this.drafts.ready, [team]: Boolean(on) } };
   }
 
   finished(team) {
-    const { step, shuffle } = this.game.final;
+    const { step, shuffle } = this.game.stakes;
     if (step === 'order') return this.drafts.orders[team]?.length === shuffle.length;
     return Boolean(this.drafts.answers[team]?.trim());
   }
 
   inStep(step, team) {
-    teamOf(this.game, team);
-    if (this.game.phase !== 'final' || this.game.final.step !== step) throw new Refusal('Too late to change that.');
+    playerOf(this.game, team);
+    if (this.game.phase !== 'stakes' || this.game.stakes.step !== step) throw new Refusal('Too late to change that.');
   }
 
   // -------------------------------------------------------------- upkeep
@@ -248,8 +253,8 @@ export class Session {
   }
 
   save() {
-    const { hostKey, muted, address, counter, rev, cue, game, history, drafts } = this;
-    this.store.save({ version: 3, savedAt: this.clock(), hostKey, muted, address, counter, rev, cue, game, history, drafts });
+    const { hostKey, muted, buzzers, address, counter, rev, cue, game, history, drafts } = this;
+    this.store.save({ version: 4, savedAt: this.clock(), hostKey, muted, buzzers, address, counter, rev, cue, game, history, drafts });
   }
 
   /** Ends a running timer on time, and saves each second so a crash loses at most one. */

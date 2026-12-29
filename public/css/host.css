@@ -33,6 +33,7 @@ kbd { display: none; min-width: 26px; padding: 5px 6px 2px; border-radius: 6px; 
 .scores small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; }
 .scores b { font-size: 21px; line-height: 1; font-stretch: 85%; }
 .scores button.out { background: repeating-linear-gradient(-45deg, var(--c) 0 9px, #1a0c12 9px 12px); } .scores button.out small, .scores button.out b { background: var(--c); padding: 1px 5px 0; }
+.scores button.gone { background: none; box-shadow: inset 0 0 0 2px var(--c); color: var(--soft); }
 
 /* Dock */
 .dock { padding: 10px 10px 12px; background: #0e050a; display: grid; gap: 8px; }
@@ -97,9 +98,9 @@ input { width: 100%; min-height: 48px; padding: 10px 14px 6px; border-radius: 10
 .marked strong { display: block; font-size: 21px; margin-top: 3px; }
 .tick { flex: none; padding: 8px 12px 4px; border-radius: 9px; background: #4a2633; font-size: 16px; font-weight: 700; } .tick.yes { background: var(--go); color: #04230f; } .tick.bell { background: var(--mustard); color: #1c0d02; }
 .entry .line button { min-height: 40px; padding: 8px 14px 4px; font-size: 16px; }
-.choice { border-left-color: var(--line); gap: 5px; }
+.choice { border-left-color: var(--line); gap: 5px; } .choice.used { opacity: .5; }
 
-/* Final */
+/* Stakes */
 .entries { display: grid; gap: 10px; max-width: 900px; }
 .entry { padding: 12px; border-radius: 14px; background: var(--panel); border-left: 10px solid var(--c); display: grid; gap: 10px; }
 .entry .line { display: flex; justify-content: space-between; gap: 10px; font-weight: 800; font-size: 20px; } .entry .line span { font-weight: 600; font-size: 17px; color: var(--soft); }

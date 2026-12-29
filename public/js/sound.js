@@ -143,7 +143,7 @@ const EFFECTS = {
   rapidRight(at) { bell(at, 1.5, 0.22); },
   rapidWrong(at) { tone(at, 190, 0.12, { to: 120, type: 'triangle', gain: 0.35 }); },
   rapidPass(at) { noise(at, 0.13, { from: 900, to: 2600, gain: 0.2 }); },
-  final(at) {
+  stakes(at) {
     horn(at, 0.16);
     horn(at + 0.22, 0.5);
   },
@@ -162,9 +162,10 @@ const EFFECTS = {
     whistle(at + 0.45, 0.4);
   },
 };
-EFFECTS.rapid = EFFECTS.final;
+EFFECTS.rapid = EFFECTS.stakes;
 EFFECTS.envelope = EFFECTS.open;
-EFFECTS.finalWon = EFFECTS.right;
-EFFECTS.finalLost = EFFECTS.wrong;
-EFFECTS.finalOrder = EFFECTS.board;
-EFFECTS.finalReveal = EFFECTS.final;
+EFFECTS.stakesWon = EFFECTS.right;
+EFFECTS.stakesLost = EFFECTS.wrong;
+EFFECTS.stakesOrder = EFFECTS.board;
+EFFECTS.stakesReveal = EFFECTS.stakes;
+EFFECTS.knockOut = EFFECTS.timeUp;

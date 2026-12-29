@@ -11,6 +11,15 @@ export function teamOf(game, id) {
   return game.teams.find((team) => team.id === id) ?? refuse('That team is not playing.');
 }
 
+/** The teams still in the game. A team that was knocked out has `out` set to its turn: 1 went first. */
+export const playing = (game) => game.teams.filter(({ out }) => !out);
+
+/** A team that can still win or lose points on a question. */
+export function playerOf(game, id) {
+  const team = teamOf(game, id);
+  return team.out ? refuse(`${team.name} is out of the game.`) : team;
+}
+
 export function addScore(game, id, points) {
   teamOf(game, id);
   return { ...game, teams: game.teams.map((team) => (team.id === id ? { ...team, score: team.score + points } : team)) };

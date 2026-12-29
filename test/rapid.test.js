@@ -81,7 +81,7 @@ test('the host can change who goes next, but nobody plays twice and no envelope 
 
 test('when the clock runs out, the question in the air can still be marked and any mark can be changed', async (t) => {
   const content = quiz();
-  content.rapidFire.secondsPerTeam = 0.4;
+  content['rapid-fire.json'].secondsPerTeam = 0.4;
   const { host, tv } = await atRapidFire(t, { content });
   await host.act('rapidOpen', { set: 'x' });
   await host.act('rapidGo');

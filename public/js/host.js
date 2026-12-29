@@ -36,6 +36,7 @@ const act = (type, extra = {}) => {
   if (!line.send({ type, rev: view.rev, ...extra })) toast('Not connected. Try again in a second.');
 };
 const team = (id) => view.teams.find((t) => t.id === id);
+const playing = () => view.teams.filter((t) => !t.out);
 const teamStyle = (t) => ({ '--c': colourOf(t) });
 
 function toast(text) {
@@ -83,14 +84,14 @@ function draw() {
 
   part('alerts', { problems: view.problems, notice: view.notice, tvs: view.tvs, quiet: view.tvs > 0 && !view.tvSound && !view.muted, lobby: view.phase === 'lobby' }, alerts);
   part('scores', { teams: view.teams, locked: view.clue?.locked }, () => view.teams.map((t) => h('button', {
-    style: teamStyle(t), class: view.clue?.locked.includes(t.id) ? 'out' : '', 'aria-label': `${t.name}, ${rupees(t.score)}. Edit score`, onclick: () => editScore(t.id),
-  }, h('small', {}, t.name), h('b', {}, rupees(t.score)))));
+    style: teamStyle(t), class: t.out ? 'gone' : view.clue?.locked.includes(t.id) ? 'out' : '', 'aria-label': `${t.name}, ${rupees(t.score)}${t.out ? ', out of the game' : ''}. Edit score`, onclick: () => editScore(t.id),
+  }, h('small', {}, t.name), h('b', {}, t.out ? 'Out' : rupees(t.score)))));
   $('#scores').hidden = view.phase === 'lobby';
   document.body.classList.toggle('waiting', Boolean(view.clue && !view.clue.buzz && !view.clue.revealed));
 
   const screen = view.ready ? SCREENS[view.phase]() : SCREENS.broken();
   const { turn } = view.rapid ?? {};
-  const place = `${view.phase}:${view.clue?.id ?? view.final?.step ?? (turn ? turn.id + turn.step : view.board?.id)}`;
+  const place = `${view.phase}:${view.clue?.id ?? view.stakes?.step ?? (turn ? turn.id + turn.step : view.board?.id)}`;
   part('main', { kind: place, ...screen.data }, screen.main);
   if (drawn.place !== place) $('#main').scrollTop = 0;
   drawn.place = place;
@@ -107,7 +108,7 @@ function alerts() {
   const out = [];
   if (view.problems.length) {
     out.push(h('div', { class: 'alert', role: 'alert' },
-      view.ready ? 'The questions file has a problem. The game carries on with the last good version.' : 'The questions file has a problem. Fix it and save, and the game picks it up.',
+      view.ready ? 'The questions have a problem. The game carries on with the last good version.' : 'The questions have a problem. Fix them and save, and the game picks it up.',
       h('ul', {}, view.problems.slice(0, 6).map((p) => h('li', {}, p))), view.problems.length > 6 && h('p', {}, `And ${view.problems.length - 6} more.`)));
   }
   if (view.notice) out.push(h('div', { class: 'alert' }, view.notice));
@@ -125,7 +126,7 @@ const main = (label, run, { key = ' ', cls = '', small } = {}) => h('button', { 
 const minor = (label, run, disabled) => h('button', { class: 'minor', disabled: Boolean(disabled), onclick: guarded(run) }, label);
 const row = (...items) => h('div', { class: 'row' }, items);
 const longestWord = (name) => Math.max(1, ...name.split(' ').map((word) => [...word].length));
-const teamButtons = (run, off = []) => h('div', { class: 'row teams', style: { '--n': view.teams.length } }, view.teams.map((t) => h('button', {
+const teamButtons = (run, off = []) => h('div', { class: 'row teams', style: { '--n': playing().length } }, playing().map((t) => h('button', {
   class: 'team', style: { ...teamStyle(t), '--letters': longestWord(t.name) }, data: { key: t.id }, disabled: off.includes(t.id), onclick: guarded(() => run(t.id)),
 }, h('span', {}, t.name), h('kbd', {}, t.id))));
 
@@ -137,7 +138,12 @@ const guarded = (run) => (event) => {
 
 // ---------------------------------------------------------------- screens
 
-const onward = () => act('round', { to: view.rounds.next.id });
+/** The way out of a round: on to the next one, or to the winner after the last. */
+function onward(button, finished) {
+  const { next } = view.rounds;
+  if (next) return button(`${finished ? 'Go' : 'Move on'} to ${next.name}`, () => act('round', { to: next.id }));
+  return button(finished ? 'Show the winner' : 'Skip to the winner', () => act('finish'));
+}
 const whereAmI = (name) => {
   const { previous } = view.rounds;
   return h('div', { class: 'where' }, h('h1', {}, name), previous && h('button', { onclick: () => act('round', { to: previous.id }) }, `Back to ${previous.name}`));
@@ -146,15 +152,15 @@ const whereAmI = (name) => {
 const SCREENS = {
   broken: () => ({
     data: { problems: view.problems.length },
-    main: () => h('h1', {}, 'Waiting for the questions file'),
+    main: () => h('h1', {}, 'Waiting for the questions'),
     dockData: {},
-    dock: () => say('The game starts once the file is fixed.'),
+    dock: () => say('The game starts once they are fixed.'),
   }),
 
   lobby() {
     const phones = view.teams.reduce((sum, t) => sum + t.phones, 0) + view.unassigned;
     return {
-      data: { teams: view.teams, tvs: view.tvs, tvSound: view.tvSound, join: view.join.url, unassigned: view.unassigned, warnings: view.warnings, addresses: view.hostLink?.addresses },
+      data: { buzzers: view.buzzers, teams: view.teams, tvs: view.tvs, tvSound: view.tvSound, join: view.join.url, unassigned: view.unassigned, warnings: view.warnings, addresses: view.hostLink?.addresses },
       main: () => h('div', { class: 'steps' },
         h('section', {}, h('h2', {}, 'TV'),
           view.tvs
@@ -163,9 +169,9 @@ const SCREENS = {
         h('section', {}, h('h2', {}, 'Teams'),
           h('div', { class: 'seg' }, [3, 4].map((n) => h('button', { 'aria-pressed': String(view.teams.length === n), onclick: () => act('teamCount', { count: n }) }, `${n} teams`))),
           view.teams.map((t) => teamRow(t))),
-        h('section', {}, h('h2', {}, 'Phones'),
-          h('p', { class: phones ? 'good' : 'todo' }, phones ? `${phones} connected${view.unassigned ? `, ${view.unassigned} still picking a team` : ''}` : 'Players scan the code on the TV. No phones? Press 1 to 4 when a team shouts.'),
-          addressPicker()),
+        h('section', {}, h('h2', {}, 'Phone buzzers'), buzzerSwitch(),
+          view.buzzers && h('p', { class: phones ? 'good' : 'todo' }, phones ? `${phones} connected${view.unassigned ? `, ${view.unassigned} still picking a team` : ''}` : 'Players scan the code on the TV. No phones? Press 1 to 4 when a team shouts.'),
+          view.buzzers && addressPicker()),
         view.warnings.length > 0 && h('section', {}, h('h2', {}, 'Worth a look in the questions'), view.warnings.map((w) => h('p', { class: 'note' }, w)))),
       dockData: { ready: true },
       dock: () => main('Start the game', () => act('start')),
@@ -173,7 +179,7 @@ const SCREENS = {
   },
 
   board() {
-    const { board, rounds: { next } } = view;
+    const { board } = view;
     return {
       data: { board },
       main: () => [
@@ -184,10 +190,10 @@ const SCREENS = {
             onclick: () => act('open', { category: column.id, points: slot.points }),
           }, rupees(slot.points))))))),
       ],
-      dockData: { left: board.left, id: board.id, next },
+      dockData: { left: board.left, id: board.id, next: view.rounds.next },
       dock: () => (board.left
-        ? [say(`Tap the ticket they pick. ${board.left} left.`, 'var(--go)'), next && minor(`Move on to ${next.name}`, onward)]
-        : [say('That was the last ticket.'), next && main(`Go to ${next.name}`, onward)]),
+        ? [say(`Tap the ticket they pick. ${board.left} left.`, 'var(--go)'), onward(minor, false)]
+        : [say('That was the last ticket.'), onward(main, true)]),
     };
   },
 
@@ -205,12 +211,12 @@ const SCREENS = {
   clue() {
     const { clue } = view;
     const { timer, ...still } = clue;
-    return { data: { clue: { ...still, buzz: null, locked: null, open: null } }, main: () => clueNotes(clue), dockData: { clue: still, timed: Boolean(timer), teams: view.teams.map(({ id, name, colour }) => [id, name, colour]) }, dock: () => clueDock(clue) };
+    return { data: { clue: { ...still, buzz: null, locked: null, open: null } }, main: () => clueNotes(clue), dockData: { clue: still, buzzers: view.buzzers, timed: Boolean(timer), teams: view.teams.map(({ id, name, colour }) => [id, name, colour]) }, dock: () => clueDock(clue) };
   },
 
-  final() {
-    const { final } = view;
-    return { data: { final }, main: () => finalNotes(final), dockData: { final, teams: view.teams }, dock: () => finalDock(final) };
+  stakes() {
+    const { stakes } = view;
+    return { data: { stakes, buzzers: view.buzzers }, main: () => stakesNotes(stakes), dockData: { stakes, teams: view.teams, next: view.rounds.next }, dock: () => stakesDock(stakes) };
   },
 
   winner() {
@@ -235,6 +241,12 @@ function teamRow(t) {
     }))));
 }
 
+/** Turns every phone in the room on or off. Off, the host presses the team that was first. */
+const buzzerSwitch = () => [
+  h('div', { class: 'seg' }, [true, false].map((on) => h('button', { 'aria-pressed': String(view.buzzers === on), onclick: () => act('buzzers', { on }) }, on ? 'On' : 'Off'))),
+  !view.buzzers && h('p', { class: 'note' }, 'Phones do nothing and the TV hides the code. Press 1 to 4 for the team that was first, and type stakes and answers here.'),
+];
+
 function addressPicker() {
   const addresses = view.hostLink?.addresses ?? [];
   if (addresses.length < 2) return null;
@@ -245,7 +257,7 @@ function addressPicker() {
 // ---------------------------------------------------------------- a clue
 
 function clueNotes(clue) {
-  if (clue.missing) return h('div', { class: 'clue' }, h('h1', {}, 'This clue is no longer in the questions file'), h('p', {}, 'Go back to the board and pick another.'));
+  if (clue.missing) return h('div', { class: 'clue' }, h('h1', {}, 'This clue is no longer in the questions'), h('p', {}, 'Go back to the board and pick another.'));
   const canShow = (what, label) => clue[what] && h('div', {}, h('span', {}, `${label}: `, h('b', {}, clue[what])),
     clue.shown.includes(what) ? h('span', { class: 'good' }, 'On the TV') : h('button', { disabled: clue.revealed, onclick: () => act('show', { what }) }, 'Show on TV'));
   return h('div', { class: 'clue' },
@@ -298,7 +310,8 @@ function clueDock(clue) {
 
   const steal = clue.locked.length > 0;
   return [
-    clue.timeUp ? say('Time is up. Buzzers are closed.', 'var(--stop)') : say(steal ? 'Buzzers are open for a steal.' : 'Buzzers are open.', 'var(--go)'),
+    clue.timeUp ? say('Time is up.', 'var(--stop)')
+      : say(!view.buzzers ? (steal ? 'Who wants to steal?' : 'Who was first?') : steal ? 'Buzzers are open for a steal.' : 'Buzzers are open.', 'var(--go)'),
     teamButtons((id) => act('buzz', { team: id }), clue.locked),
     main('Reveal the answer', () => act('reveal')),
     clue.timeUp && minor('Give them the full time again', () => act('restartTimer')),
@@ -316,7 +329,7 @@ function rapidNotes(rapid) {
   if (!turn) {
     return [whereAmI(rapid.title), h('div', { class: 'entries' },
       rapid.rule && h('p', { class: 'note' }, rapid.rule),
-      view.teams.map((t) => {
+      view.teams.filter((t) => !t.out || rapid.done.some((r) => r.team === t.id)).map((t) => {
         const result = rapid.done.find((r) => r.team === t.id);
         const next = rapid.next === t.id;
         return h('div', { class: 'entry', style: teamStyle(t) }, h('div', { class: 'line' }, t.name,
@@ -350,16 +363,15 @@ function rapidNotes(rapid) {
 
 function rapidDock(rapid) {
   const { turn } = rapid;
-  const { next } = view.rounds;
   if (!turn) {
-    if (!rapid.next) return [say('Every team has played.', 'var(--go)'), next && main(`Go to ${next.name}`, onward)];
+    if (!rapid.next) return [say('Every team has played.', 'var(--go)'), onward(main, true)];
     const who = team(rapid.next);
     return [say(`Which envelope does ${who.name} want?`, colourOf(who)),
       row(rapid.sets.map((set, i) => {
         const key = 'abcdefghij'[i];
         return h('button', { class: 'team envelope', style: { '--c': paper(i) }, data: { key }, disabled: Boolean(set.used), onclick: guarded(() => act('rapidOpen', { set: set.id })) }, h('span', {}, set.title), h('kbd', {}, key.toUpperCase()));
       })),
-      next && minor(`Move on to ${next.name}`, onward)];
+      onward(minor, false)];
   }
 
   const who = team(turn.team);
@@ -402,21 +414,21 @@ function typed(value, label, placeholder, save, extra = {}) {
 const said = (entry) => (entry.answer.trim() ? `said “${entry.answer.trim()}”` : null);
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
-function finalNotes(final) {
-  if (final.step === 'pick') {
-    return h('div', { class: 'entries' }, h('h1', {}, final.name),
+function stakesNotes(stakes) {
+  if (stakes.step === 'pick') {
+    return h('div', { class: 'entries' }, h('h1', {}, stakes.name),
       h('p', { class: 'note' }, 'Pick the question. The teams only see its category until their stakes are in.'),
-      final.choices.map((choice) => h('div', { class: 'entry choice' }, h('div', { class: 'line' }, choice.category), h('p', {}, choice.prompt), choice.answer && h('p', {}, 'Answer: ', h('b', {}, choice.answer)), choice.note && h('p', { class: 'note' }, choice.note))));
+      stakes.choices.map((choice) => h('div', { class: `entry choice ${choice.used ? 'used' : ''}` }, h('div', { class: 'line' }, choice.category, choice.used && h('span', {}, 'Used')), h('p', {}, choice.prompt), choice.answer && h('p', {}, 'Answer: ', h('b', {}, choice.answer)), choice.note && h('p', { class: 'note' }, choice.note))));
   }
 
-  const question = final.format === 'order'
-    ? h('ul', { class: 'key-list' }, final.solution.map((item, i) => h('li', { class: final.step === 'reveal' && i < final.shown ? 'done' : '' }, h('b', {}, item.letter), item.name, h('span', {}, item.date))))
-    : h('div', { class: 'answer' }, h('span', {}, final.prompt), h('strong', {}, final.answer));
+  const question = stakes.format === 'order'
+    ? h('ul', { class: 'key-list' }, stakes.solution.map((item, i) => h('li', { class: stakes.step === 'reveal' && i < stakes.shown ? 'done' : '' }, h('b', {}, item.letter), item.name, h('span', {}, item.date))))
+    : h('div', { class: 'answer' }, h('span', {}, stakes.prompt), h('strong', {}, stakes.answer));
 
-  if (final.step === 'wager') {
-    return h('div', { class: 'entries' }, h('h1', {}, final.category),
-      h('p', { class: 'note' }, 'Phones can enter their own stake. For a team without one, type it here.'),
-      final.entries.map((entry) => {
+  if (stakes.step === 'wager') {
+    return h('div', { class: 'entries' }, h('h1', {}, stakes.category),
+      h('p', { class: 'note' }, view.buzzers ? 'Phones can enter their own stake. For a team without one, type it here.' : 'Type in what each team stakes.'),
+      stakes.entries.map((entry) => {
         const { name } = team(entry.team);
         const set = (amount) => act('wager', { team: entry.team, amount });
         const add = (by) => act('wager', { team: entry.team, by });
@@ -427,59 +439,67 @@ function finalNotes(final) {
       }));
   }
 
-  if (final.step === 'order') {
+  if (stakes.step === 'order') {
     return h('div', { class: 'entries' }, h('h1', {}, 'Oldest to newest'), question,
-      final.entries.map((entry) => {
+      stakes.entries.map((entry) => {
         const pick = (letter) => act('order', { team: entry.team, letter, on: !entry.order.includes(letter) });
-        return entryCard(entry, entry.order.length === final.items.length ? 'All in order' : `${entry.order.length} of ${final.items.length}`,
-          h('div', { class: 'tools order', style: { '--n': final.items.length } },
-            final.items.map(({ letter }) => h('button', { class: `pick ${entry.order.includes(letter) ? 'used' : ''}`, onclick: () => pick(letter) }, letter, entry.order.includes(letter) && h('sup', {}, entry.order.indexOf(letter) + 1))),
+        return entryCard(entry, entry.order.length === stakes.items.length ? 'All in order' : `${entry.order.length} of ${stakes.items.length}`,
+          h('div', { class: 'tools order', style: { '--n': stakes.items.length } },
+            stakes.items.map(({ letter }) => h('button', { class: `pick ${entry.order.includes(letter) ? 'used' : ''}`, onclick: () => pick(letter) }, letter, entry.order.includes(letter) && h('sup', {}, entry.order.indexOf(letter) + 1))),
             h('button', { onclick: () => act('order', { team: entry.team, letters: [] }) }, 'Clear')));
       }));
   }
 
-  if (final.step === 'answer') {
-    return h('div', { class: 'entries' }, question, final.note && h('p', { class: 'note' }, final.note),
-      final.entries.map((entry) => entryCard(entry, entry.answer ? 'Typing' : 'Nothing yet',
+  if (stakes.step === 'answer') {
+    return h('div', { class: 'entries' }, question, stakes.note && h('p', { class: 'note' }, stakes.note),
+      stakes.entries.map((entry) => entryCard(entry, entry.answer ? 'Typing' : 'Nothing yet',
         typed(entry.answer, `Answer from ${team(entry.team).name}`, 'Type it here if they have no phone', (text) => act('answer', { team: entry.team, text }), { maxlength: '60' }))));
   }
 
-  return h('div', { class: 'entries' }, final.format === 'order' && h('h1', {}, 'The right order'), question, final.note && h('p', { class: 'note' }, final.note),
-    final.entries.map((entry) => {
-      const result = final.results.find((r) => r.team === entry.team);
-      const theirs = final.format === 'order' ? `said ${entry.order.join(' ') || 'nothing'}` : said(entry);
+  return h('div', { class: 'entries' }, stakes.format === 'order' && h('h1', {}, 'The right order'), question, stakes.note && h('p', { class: 'note' }, stakes.note),
+    stakes.entries.map((entry) => {
+      const result = stakes.results.find((r) => r.team === entry.team);
+      const theirs = stakes.format === 'order' ? `said ${entry.order.join(' ') || 'nothing'}` : said(entry);
       return entryCard(entry, result
-        ? `${final.format === 'order' ? `${result.correct} right` : result.won ? 'Right' : 'Wrong'}, ${signed(result.points)}`
+        ? `${stakes.format === 'order' ? `${result.correct} right` : result.won ? 'Right' : 'Wrong'}, ${signed(result.points)}`
         : capital([theirs, `staked ${rupees(entry.wager ?? 0)}`].filter(Boolean).join(', ')));
     }));
 }
 
-function finalDock(final) {
-  const go = (label) => main(label, () => act('finalNext'));
-  if (final.step === 'pick') {
-    return [say('Which category?'), final.choices.map(({ category }, i) => (i ? minor : main)(category, () => act('finalPick', { index: i })))];
+function stakesDock(stakes) {
+  const go = (label) => main(label, () => act('stakesNext'));
+  if (stakes.step === 'pick') {
+    const left = stakes.choices.filter(({ used }) => !used);
+    return [say(left.length ? 'Which category?' : 'Every question has been used.'), left.map(({ id, category }, i) => (i ? minor : main)(category, () => act('stakesPick', { question: id }))), onward(minor, false)];
   }
-  const names = (test) => final.entries.filter(test).map((entry) => team(entry.team).name).join(', ');
-  if (final.step === 'wager') {
+  const swap = stakes.canSwap && minor('Use a different question', () => act('stakesSwap'));
+  const names = (test) => stakes.entries.filter(test).map((entry) => team(entry.team).name).join(', ');
+  if (stakes.step === 'wager') {
     const missing = names((entry) => entry.wager === null);
-    return [say(missing ? `No stake yet: ${missing}. That counts as zero.` : 'Every team has a stake.', missing ? undefined : 'var(--go)'), go('Close the stakes')];
+    return [say(missing ? `No stake yet: ${missing}. That counts as zero.` : 'Every team has a stake.', missing ? undefined : 'var(--go)'), go('Close the stakes'), swap];
   }
-  if (final.step === 'order') {
-    const missing = names((entry) => entry.order.length < final.items.length);
-    return [say(missing ? `Still ordering: ${missing}` : 'Every team is done.', missing ? undefined : 'var(--go)'), go('Close the doors')];
+  if (stakes.step === 'order') {
+    const missing = names((entry) => entry.order.length < stakes.items.length);
+    return [say(missing ? `Still ordering: ${missing}` : 'Every team is done.', missing ? undefined : 'var(--go)'), go('Close the doors'), swap];
   }
-  if (final.step === 'answer') {
+  if (stakes.step === 'answer') {
     const missing = names((entry) => !entry.ready);
-    return [say(missing ? `Not locked in: ${missing}` : 'Every team is locked in.', missing ? undefined : 'var(--go)'), go('Close the answers')];
+    return [say(missing ? `Not locked in: ${missing}` : 'Every team is locked in.', missing ? undefined : 'var(--go)'), go('Close the answers'), swap];
   }
-  if (final.shown < final.toShow) return final.format === 'order' ? [say('Shown on the TV one at a time.'), go(`Show stop ${final.shown + 1}`)] : [say('No more answers.'), go('Show the answer')];
-  if (!final.nextResult) return [say('All results are in.', 'var(--go)'), go('Show the winner')];
-  const who = team(final.nextResult);
-  if (final.format === 'order') return [say('Lowest score goes first.'), go(`Show ${who.name}'s result`)];
-  const entry = final.entries.find((e) => e.team === who.id);
+  if (stakes.shown < stakes.toShow) return stakes.format === 'order' ? [say('Shown on the TV one at a time.'), go(`Show stop ${stakes.shown + 1}`)] : [say('No more answers.'), go('Show the answer')];
+  if (stakes.goingOut.length) {
+    const keep = minor('Keep everyone in', () => act('knockOut'));
+    if (stakes.goingOut.length > 1) return [say('Tied for last. Who goes out?', 'var(--stop)'), row(stakes.goingOut.map((id) => minor(`Knock out ${team(id).name}`, () => act('knockOut', { team: id })))), keep];
+    const last = team(stakes.goingOut[0]);
+    return [say(`${last.name} is last, on ${rupees(last.score)}.`, colourOf(last)), main(`Knock out ${last.name}`, () => act('knockOut', { team: last.id }), { cls: 'wrong' }), keep];
+  }
+  if (stakes.done) return [stakes.out ? say(`${team(stakes.out).name} is out.`, 'var(--stop)') : say('All results are in.', 'var(--go)'), onward(main, true)];
+  const who = team(stakes.nextResult);
+  if (stakes.format === 'order') return [say('Lowest score goes first.'), go(`Show ${who.name}'s result`)];
+  const entry = stakes.entries.find((e) => e.team === who.id);
   return [say(said(entry) ? `${who.name} ${said(entry)}.` : `Was ${who.name} right?`, colourOf(who)), row(
-    main('Wrong', () => act('finalJudge', { right: false }), { key: 'w', cls: 'wrong', small: signed(-entry.wager) }),
-    main('Right', () => act('finalJudge', { right: true }), { key: 'r', cls: 'right', small: signed(entry.wager) }),
+    main('Wrong', () => act('stakesJudge', { right: false }), { key: 'w', cls: 'wrong', small: signed(-entry.wager) }),
+    main('Right', () => act('stakesJudge', { right: true }), { key: 'r', cls: 'right', small: signed(entry.wager) }),
   )];
 }
 
@@ -524,7 +544,8 @@ function confirmNew() {
 
 $('#menu').addEventListener('click', () => {
   const link = view.hostLink;
-  openSheet(h('h2', {}, 'Host from your phone'),
+  openSheet(h('h2', {}, 'Phone buzzers'), h('div', { class: 'seg' }, [true, false].map((on) => h('button', { 'aria-pressed': String(view.buzzers === on), onclick: () => { act('buzzers', { on }); sheet.close(); } }, on ? 'On' : 'Off'))),
+    h('h2', {}, 'Host from your phone'),
     link ? [h('p', { class: 'soft' }, 'Scan this with your own phone. Keep it off the TV: it opens the answers.'), qrSvg(link.qr)] : h('p', {}, 'No Wi-Fi found on this laptop.'),
     addressPicker(), view.phase !== 'lobby' && h('button', { onclick: confirmNew }, 'Start a new game'));
 });

@@ -5,7 +5,7 @@ A live party quiz for 3 or 4 teams, run from one Windows laptop. The TV shows th
 ## Start the game
 
 1. Install [Node.js](https://nodejs.org) 22 or newer, then run `npm install` in this folder. You do this once per laptop, with internet.
-2. Put your questions in `content/questions.json`. That file is not in this repository, because it holds all the answers.
+2. Put your questions in the `content` folder, as described in [Change the questions](#change-the-questions). That folder is not in this repository, because it holds all the answers.
 3. Run:
 
    ```powershell
@@ -41,7 +41,7 @@ To host from your own phone, open **More** on the host screen and scan the code 
 
 ## If the phones fail
 
-You can play the whole game without phones. Teams shout or raise a hand, and you press their number on the host screen.
+You can play the whole game without phones. On the host screen, open **More** and set **Phone buzzers** to **Off**. The phones then do nothing, and the TV hides the code. Teams shout or raise a hand, and you press the number of the team that was first. You can turn the buzzers back on at any time.
 
 | Key | What it does |
 | --- | --- |
@@ -53,28 +53,85 @@ You can play the whole game without phones. Teams shout or raise a hand, and you
 | `M` | Sound on or off |
 | `A` to `D` | Open an envelope in Rapid Fire |
 
-In the Stakes Round, teams write their stake and answer on paper, and you type them on the host screen. If you want phone buzzers from somewhere else, open a [BuzzIn.live](https://buzzin.live) room and keep using the number keys here.
+In a stakes round, teams write their stake and answer on paper, and you type them on the host screen. If you want phone buzzers from somewhere else, open a [BuzzIn.live](https://buzzin.live) room and keep using the number keys here.
 
 ## How a game runs
 
-The order comes from `roundOrder` in the questions file.
+The order comes from `rounds` in `content/show.json`. As planned: board 1, stakes, Rapid Fire, board 2, last stakes.
 
 - **Boards:** the first team to buzz answers. Right adds the points. Wrong takes them away, locks that team out of the clue and opens it for a steal.
 - **Rapid Fire:** the team with the lowest score picks an envelope first. Each team gets one timed run. Passes and wrong answers cost nothing.
-- **Stakes Round:** every team sees the category, stakes points in secret, then answers the same question. Right wins the stake and wrong loses it.
+- **Stakes:** every team sees the category, stakes points in secret, then answers the same question. Right wins the stake and wrong loses it. A team can stake up to its whole score, or up to `minimumMaxStake` if its score is lower than that.
+- **Knock-out:** after a stakes round with `knockOut` on, the host sends the team in last place out of the game. If teams tie for last, the host chooses. The host can also keep everyone in.
 
 Every host action can be undone, one step at a time. To correct a score, click the team's score on the host screen.
 
 ## Change the questions
 
-Edit `content/questions.json` and save. The game picks up the change straight away, and no code needs to change.
+Everything is in the `content` folder. Save a file, and the game picks up the change straight away.
 
-- **Show name:** change `title` at the top.
-- **Clues:** copy one that exists in the same category and change its text. `spares` holds a category's backup clues.
-- **Categories and boards:** add or remove them freely. The board resizes itself.
-- **Rounds:** change `roundOrder` to reorder or drop rounds. The Stakes Round has to stay last.
+| File | What it holds |
+| --- | --- |
+| `show.json` | The name of the show, and the rounds in order |
+| `categories/<id>.json` | One category: its questions, easiest first, and its backups |
+| `stakes.json` | The questions for the stakes rounds |
+| `rapid-fire.json` | The envelopes for Rapid Fire |
 
-If the file has a mistake, the host screen says what is wrong and where. A game in progress carries on with the last good version.
+### Move a category to another board
+
+In `show.json`, each board lists its categories by file name. Move the name to the other board's list:
+
+```json
+{ "type": "board", "name": "Board 1", "points": [100, 200, 300, 400, 500], "categories": ["capital-cities", "street-food"] }
+```
+
+Points belong to the board, so the category takes on the values of its new board. A category that is on no board stays in the folder, ready to use later.
+
+### Add or replace questions
+
+A category file looks like this:
+
+```json
+{
+  "title": "Capital Cities",
+  "rule": "Name the city.",
+  "format": "text",
+  "clues": [
+    { "prompt": "The easiest question", "answer": "Its answer", "hostNote": "Only the host sees this" }
+  ],
+  "spares": [
+    { "prompt": "A backup question", "answer": "Its answer" }
+  ]
+}
+```
+
+- The first question in `clues` goes in the first row, the second in the next row, and so on. Any left over become backups.
+- `spares` is optional. During the game, **Swap in the spare** replaces a question that went wrong.
+- `format` decides how a question looks:
+
+  | Format | Extra fields for each question |
+  | --- | --- |
+  | `text`, `review` | None |
+  | `sort` | `items`, each with a `name` and a `group` of `pokemon` or `pharmacy` |
+  | `script` | `script`, the lines the host reads out |
+  | `pair`, `trio` | `parts`, two or three pieces of text |
+  | `letters` | `letters`, the letters the answer must contain |
+  | `word` | `meaning` and `hint`, both optional |
+  | `punchline` | `punchline`, shown after the answer |
+
+- A category can also have `timerSeconds`, `highlight` (letters to light up in each answer), `hostRule` (a rule only the host sees) and, with punchlines, `secretTitle` and `punchlineBonus`.
+
+### Change the rounds
+
+Reorder, add or remove entries in `rounds`. Each has a `name` and a `type`:
+
+- `board` needs `points` and `categories`.
+- `stakes` can have `knockOut` and `question`, the `id` of the question planned for it. The host can still pick another.
+- `rapid` uses `rapid-fire.json`.
+
+The winner comes after the last round, whatever kind it is.
+
+If a file has a mistake, the host screen says which file and which question. A game in progress carries on with the last good version.
 
 ## Before the party
 
@@ -93,7 +150,7 @@ To clear a test game, open **More** on the host screen and choose **Start a new 
 npm test
 ```
 
-The tests use their own made-up questions, so they run without your file.
+The tests use their own made-up questions, so they run without your `content` folder.
 
 ## Credits
 

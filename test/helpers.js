@@ -1,7 +1,7 @@
 // Runs the real server and talks to it the way the screens do. Tests look only
 // at what a screen receives.
 
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
@@ -10,12 +10,16 @@ import { quiz } from './quiz.js';
 
 export async function setUp(t, content = quiz()) {
   const folder = mkdtempSync(join(tmpdir(), 'party-quiz-'));
-  const questions = join(folder, 'questions.json');
-  const write = (value) => writeFileSync(questions, typeof value === 'string' ? value : JSON.stringify(value));
+  const questions = join(folder, 'content');
+  mkdirSync(join(questions, 'categories'), { recursive: true });
+  /** Saves files as { name: data }, where data is an object, or text to save as it is. */
+  const write = (files) => {
+    for (const [name, data] of Object.entries(files)) writeFileSync(join(questions, name), typeof data === 'string' ? data : JSON.stringify(data));
+  };
   write(content);
 
   const log = { error() {}, warn() {} };
-  const start = () => startApp({ port: 0, questions, data: join(folder, 'data'), log });
+  const start = () => startApp({ port: 0, content: questions, data: join(folder, 'data'), log });
   const world = { app: await start(), clients: [], write };
 
   world.connect = async (role, options = {}) => {

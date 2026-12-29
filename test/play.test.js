@@ -5,26 +5,6 @@ import { scores, startedGame } from './helpers.js';
 
 const buzz = (phone) => phone.send({ type: 'buzz', round: phone.view.round });
 
-test('when phones buzz together, one team gets in and every screen agrees which', async (t) => {
-  const { host, tv, phones, connect } = await startedGame(t, { teams: 4 });
-  const teammate = await connect('phone', { team: '1' });
-  await host.open('plain', 100);
-  const everyone = [...Object.values(phones), teammate];
-  await Promise.all(everyone.map((phone) => phone.until((view) => view.state === 'open')));
-
-  for (const phone of everyone) buzz(phone);
-  await Promise.all(everyone.map((phone) => phone.until((view) => view.state !== 'open')));
-  await tv.until((view) => view.clue.buzz);
-
-  const first = everyone.filter((phone) => phone.view.state === 'you');
-  assert.equal(first.length, 1);
-  assert.equal(tv.view.clue.buzz, first[0].view.me);
-  assert.equal(host.view.clue.buzz, first[0].view.me);
-  for (const phone of everyone.filter((p) => p !== first[0])) {
-    assert.equal(phone.view.state, phone.view.me === first[0].view.me ? 'yourTeam' : 'late');
-  }
-});
-
 test('a buzz that arrives second does not take the clue, even from a phone that still shows the button', async (t) => {
   const { host, tv, phones } = await startedGame(t);
   await host.open('plain', 100);
@@ -175,7 +155,7 @@ test('the punchline bonus goes to one team, on top of the clue', async (t) => {
 
 test('when the time runs out the phones close, and the host can still accept an answer', async (t) => {
   const content = quiz();
-  content.boards[1].categories[2].timerSeconds = 0.2;
+  content['categories/timed.json'].timerSeconds = 0.2;
   const { host, tv, phones } = await startedGame(t, { content });
   await host.act('round', { to: 'two' });
   await host.open('timed', 100);

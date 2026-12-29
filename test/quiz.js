@@ -1,102 +1,87 @@
-// A made-up questions file with one category of every format. Everything the
-// players must not see early starts with "hidden", so a leak is easy to find.
+// A made-up content folder with one category of every format, as { file: data }.
+// Everything the players must not see early starts with "hidden", so a leak is
+// easy to find.
+
+const pair = (make) => [100, 200].map(make);
+
+const CATEGORIES = () => ({
+  plain: {
+    title: 'Plain',
+    rule: 'Just answer.',
+    format: 'text',
+    highlight: 'den',
+    clues: pair((p) => ({ prompt: `Plain question ${p}`, answer: `hidden answer ${p}`, hostNote: 'hidden note' })),
+    spares: [{ prompt: 'Plain spare question', answer: 'hidden spare answer' }],
+  },
+  sorting: {
+    title: 'Sorting',
+    format: 'sort',
+    clues: pair(() => ({
+      prompt: 'Aa, Bb, Cc',
+      answer: 'hidden sorting',
+      items: [{ name: 'Aa', group: 'pokemon' }, { name: 'Bb', group: 'pharmacy' }, { name: 'Cc', group: 'pokemon' }],
+    })),
+  },
+  gossip: {
+    title: 'Gossip',
+    format: 'script',
+    clues: pair(() => ({ prompt: 'Which film?', answer: 'hidden film', script: ['hidden line one', 'hidden line two'] })),
+  },
+  joining: {
+    title: 'Joining',
+    format: 'pair',
+    clues: pair(() => ({ prompt: 'Left + right', parts: ['Left', 'Right'], answer: 'hidden joined' })),
+  },
+  linking: {
+    title: 'Linking',
+    format: 'trio',
+    clues: pair(() => ({ prompt: 'x, y, z', parts: ['x', 'y', 'z'], answer: 'hidden link' })),
+  },
+  doubles: {
+    title: 'Doubles',
+    format: 'letters',
+    clues: pair(() => ({ letters: 'DD', prompt: 'Double letter question', answer: 'hidden: hidden' })),
+  },
+  'hidden-id-gives-it-away': {
+    title: 'Ordinary',
+    secretTitle: 'hidden title',
+    rule: 'Nothing to see here.',
+    hostRule: 'hidden rule for the host',
+    format: 'punchline',
+    punchlineBonus: 100,
+    clues: pair(() => ({ prompt: 'Ordinary question', answer: 'hidden setup', punchline: 'hidden punchline' })),
+  },
+  timed: {
+    title: 'Timed',
+    format: 'text',
+    timerSeconds: 30,
+    clues: pair((p) => ({ prompt: `Timed question ${p}`, answer: 'hidden number' })),
+  },
+  reviews: {
+    title: 'Reviews',
+    format: 'review',
+    clues: pair(() => ({ prompt: 'It was bad.', answer: 'hidden place' })),
+  },
+  words: {
+    title: 'Words',
+    format: 'word',
+    clues: pair(() => ({ prompt: 'Salve', meaning: 'hidden meaning', hint: 'hidden hint', answer: 'hidden language' })),
+  },
+});
 
 export function quiz() {
-  const pair = (make) => [100, 200].map((points) => ({ points, ...make(points) }));
   return {
-    title: 'Test Quiz',
-    boards: [
-      {
-        id: 'one',
-        name: 'Board 1',
-        categories: [
-          {
-            id: 'plain',
-            title: 'Plain',
-            rule: 'Just answer.',
-            format: 'text',
-            highlight: 'den',
-            clues: pair((p) => ({ prompt: `Plain question ${p}`, answer: `hidden answer ${p}`, hostNote: 'hidden note' })),
-            spares: [{ prompt: 'Plain spare question', answer: 'hidden spare answer' }],
-          },
-          {
-            id: 'sorting',
-            title: 'Sorting',
-            format: 'sort',
-            clues: pair(() => ({
-              prompt: 'Aa, Bb, Cc',
-              answer: 'hidden sorting',
-              items: [{ name: 'Aa', group: 'pokemon' }, { name: 'Bb', group: 'pharmacy' }, { name: 'Cc', group: 'pokemon' }],
-            })),
-          },
-          {
-            id: 'gossip',
-            title: 'Gossip',
-            format: 'script',
-            clues: pair(() => ({ prompt: 'Which film?', answer: 'hidden film', script: ['hidden line one', 'hidden line two'] })),
-          },
-          {
-            id: 'joining',
-            title: 'Joining',
-            format: 'pair',
-            clues: pair(() => ({ prompt: 'Left + right', parts: ['Left', 'Right'], answer: 'hidden joined' })),
-          },
-          {
-            id: 'linking',
-            title: 'Linking',
-            format: 'trio',
-            clues: pair(() => ({ prompt: 'x, y, z', parts: ['x', 'y', 'z'], answer: 'hidden link' })),
-          },
-        ],
-      },
-      {
-        id: 'two',
-        name: 'Board 2',
-        categories: [
-          {
-            id: 'doubles',
-            title: 'Doubles',
-            format: 'letters',
-            clues: pair(() => ({ letters: 'DD', prompt: 'Double letter question', answer: 'hidden: hidden' })),
-          },
-          {
-            id: 'hidden-id-gives-it-away',
-            title: 'Ordinary',
-            secretTitle: 'hidden title',
-            rule: 'Nothing to see here.',
-            hostRule: 'hidden rule for the host',
-            format: 'punchline',
-            punchlineBonus: 100,
-            clues: pair(() => ({ prompt: 'Ordinary question', answer: 'hidden setup', punchline: 'hidden punchline' })),
-          },
-          {
-            id: 'timed',
-            title: 'Timed',
-            format: 'text',
-            timerSeconds: 30,
-            clues: [
-              { points: 100, prompt: 'Timed question', answer: 'hidden number' },
-              { points: 200, prompt: 'Other timed question', answer: 'hidden number' },
-            ],
-          },
-          {
-            id: 'reviews',
-            title: 'Reviews',
-            format: 'review',
-            clues: pair(() => ({ prompt: 'It was bad.', answer: 'hidden place' })),
-          },
-          {
-            id: 'words',
-            title: 'Words',
-            format: 'word',
-            clues: pair(() => ({ prompt: 'Salve', meaning: 'hidden meaning', hint: 'hidden hint', answer: 'hidden language' })),
-          },
-        ],
-      },
-    ],
-    roundOrder: ['one', 'rapid', 'two', 'last'],
-    rapidFire: {
-      id: 'rapid',
+    'show.json': {
+      title: 'Test Quiz',
+      rounds: [
+        { type: 'board', id: 'one', name: 'Board 1', points: [100, 200], categories: ['plain', 'sorting', 'gossip', 'joining', 'linking'] },
+        { type: 'rapid', id: 'rapid', name: 'Quick ones' },
+        { type: 'board', id: 'two', name: 'Board 2', points: [100, 200], categories: ['doubles', 'hidden-id-gives-it-away', 'timed', 'reviews', 'words'] },
+        { type: 'stakes', id: 'last', name: 'Last one' },
+      ],
+    },
+    ...Object.fromEntries(Object.entries(CATEGORIES()).map(([id, category]) => [`categories/${id}.json`, category])),
+    'rapid-fire.json': {
       title: 'Quick ones',
       rule: 'Answer as many as you can.',
       hostRule: 'hidden rule for the host',
@@ -108,13 +93,30 @@ export function quiz() {
         questions: [1, 2, 3].map((n) => ({ prompt: `Quick ${id}${n}`, answer: `hidden quick answer ${id}${n}` })),
       })),
     },
-    final: {
-      id: 'last',
-      title: 'Last one',
-      rule: 'Put them in order.',
-      format: 'order',
-      correctNeeded: 3,
-      itemsOldestFirst: ['Ant', 'Bee', 'Cat', 'Dog', 'Eel'].map((name, i) => ({ name, date: `hidden date ${i + 1}` })),
+    'stakes.json': {
+      questions: [{
+        id: 'zoo',
+        category: 'Animals',
+        title: 'Line them up',
+        rule: 'Put them in order.',
+        format: 'order',
+        correctNeeded: 3,
+        itemsOldestFirst: ['Ant', 'Bee', 'Cat', 'Dog', 'Eel'].map((name, i) => ({ name, date: `hidden date ${i + 1}` })),
+      }],
     },
   };
+}
+
+/** The same quiz with a stakes round after each board. The first one knocks a team out. */
+export function knockOutQuiz() {
+  const files = quiz();
+  const { rounds } = files['show.json'];
+  rounds.splice(1, 0, { type: 'stakes', id: 'cut', name: 'First cut', knockOut: true, question: 'capitals' });
+  rounds.at(-1).question = 'zoo';
+  files['stakes.json'].minimumMaxStake = 1000;
+  files['stakes.json'].questions.push(
+    { id: 'capitals', category: 'Capitals', format: 'text', prompt: 'Capital of Peru?', answer: 'hidden Lima', hostNote: 'hidden note' },
+    { id: 'rivers', category: 'Rivers', format: 'text', prompt: 'Longest river?', answer: 'hidden Nile' },
+  );
+  return files;
 }

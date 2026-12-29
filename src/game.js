@@ -3,10 +3,10 @@
 // knows about sockets, files or screens. Rapid fire and the stakes round have
 // files of their own.
 
-import { addScore, inPhase, newTimer, paused, refuse, running, teamOf } from './basics.js';
+import { addScore, inPhase, newTimer, paused, playerOf, playing, refuse, running, teamOf } from './basics.js';
 import { freshRapid, rapidActions, rapidTimeUp } from './rapid.js';
-import { boardOf, roundsOf } from './rounds.js';
-import { stakesActions, startStakes } from './stakes.js';
+import { boardOf, boardsOf, roundsOf } from './rounds.js';
+import { knockOutChoices, resultsIn, stakesActions, startStakes } from './stakes.js';
 
 export const COLOURS = ['marigold', 'sky', 'parrot', 'rani', 'jacaranda', 'jasmine'];
 const DEFAULT_NAMES = ['Majestic', 'Malleshwaram', 'Whitefield', 'Hebbal'];
@@ -15,14 +15,15 @@ export const MAX_NAME = 18;
 export function createGame(teams = defaultTeams(3)) {
   return {
     phase: 'lobby',
-    teams: teams.map((team, i) => ({ ...team, id: String(i + 1), score: 0 })),
+    teams: teams.map((team, i) => ({ ...team, id: String(i + 1), score: 0, out: 0 })),
     round: null,
     played: {},
     sparesUsed: {},
     secretsOut: [],
     clue: null,
     rapid: freshRapid(),
-    final: null,
+    stakes: null,
+    stakesUsed: [],
   };
 }
 
@@ -32,10 +33,10 @@ export function defaultTeams(count) {
 
 export const clueKey = (category, points) => `${category}:${points}`;
 
-/** The open clue as it is written in the questions file, or null if it was removed. */
+/** The open clue as it is written in the content folder, or null if it was removed. */
 export function findClue(content, clue) {
   if (!content || !clue) return null;
-  const category = content.boards.flatMap((board) => board.categories).find((c) => c.id === clue.category);
+  const category = boardsOf(content).flatMap((board) => board.categories).find((c) => c.id === clue.category);
   if (!category) return null;
   const entry = clue.spare === null
     ? category.clues.find((c) => c.points === clue.points)
@@ -60,7 +61,7 @@ export function buzzersOpen(clue, now) {
 }
 
 export function teamsLeft(game) {
-  return game.teams.filter((team) => !game.clue.locked.includes(team.id));
+  return playing(game).filter((team) => !game.clue.locked.includes(team.id));
 }
 
 // ---------------------------------------------------------------- actions
@@ -87,16 +88,21 @@ const ACTIONS = {
   },
 
   round(game, { to }, env) {
-    if (game.phase !== 'board') inPhase(game, 'rapid');
-    if (game.rapid.turn) refuse('Finish this envelope first.');
-    const round = roundsOf(env.content).find(({ id }) => id === to) ?? refuse('That round is no longer in the questions file.');
+    canLeave(game, env.content);
+    const round = roundsOf(env.content).find(({ id }) => id === to) ?? refuse('That round is no longer in the questions.');
     return enter(game, round, env);
+  },
+
+  /** After the last round, whatever kind it was. */
+  finish(game, _, env) {
+    canLeave(game, env.content);
+    return { game: { ...game, phase: 'winner' }, label: 'show the winner', cue: { kind: 'winner' } };
   },
 
   open(game, { category: categoryId, points }, env) {
     inPhase(game, 'board');
     const category = boardOf(game, env.content).categories.find((c) => c.id === categoryId);
-    if (!category?.clues.some((c) => c.points === points)) refuse('That clue is no longer in the questions file.');
+    if (!category?.clues.some((c) => c.points === points)) refuse('That clue is no longer in the questions.');
     if (game.played[clueKey(categoryId, points)]) refuse('That clue has been played.');
     return {
       game: { ...game, phase: 'clue', clue: newClue(category, points, null, env) },
@@ -109,7 +115,7 @@ const ACTIONS = {
   // host marking a team by hand. The host may overrule a timer that ran out.
   buzz(game, { team, round, client = null }, env) {
     const { clue } = game;
-    const { name } = teamOf(game, team);
+    const { name } = playerOf(game, team);
     const byHost = round === undefined;
     if (!clue || clue.revealed) refuse('There is no clue to buzz on.');
     if (clue.buzz) refuse('Someone buzzed first.');
@@ -140,7 +146,7 @@ const ACTIONS = {
     if (clue.revealed) refuse('The answer is already out.');
     const { team } = clue.buzz;
     const locked = [...clue.locked, team];
-    const canSteal = locked.length < game.teams.length;
+    const canSteal = locked.length < playing(game).length;
     return {
       game: {
         ...addScore(game, team, -clue.points),
@@ -198,10 +204,11 @@ const ACTIONS = {
     const found = findClue(env.content, game.clue);
     if (found?.category.format !== 'punchline' || !game.clue.revealed) refuse('There is no bonus on this clue.');
     if (game.clue.bonus) refuse('The bonus has been given.');
+    const { name } = playerOf(game, team);
     const points = found.category.punchlineBonus ?? 100;
     return {
       game: { ...addScore(game, team, points), clue: { ...game.clue, bonus: team } },
-      label: `punchline bonus for ${teamOf(game, team).name}`,
+      label: `punchline bonus for ${name}`,
       cue: { kind: 'bonus', team, points },
     };
   },
@@ -229,7 +236,7 @@ const ACTIONS = {
   spare(game, _, env) {
     const { clue } = game;
     const found = findClue(env.content, clue);
-    if (!found) refuse('This clue is no longer in the questions file. Go back to the board.');
+    if (!found) refuse('This clue is no longer in the questions. Go back to the board.');
     if (clue.winner) refuse('Someone already won this clue.');
     if (sparesLeft(game, found.category) < 1) refuse(`There are no spares left in ${found.category.title}.`);
     const { id } = found.category;
@@ -277,10 +284,19 @@ const ACTIONS = {
 
 // ---------------------------------------------------------------- helpers
 
+/** Refuses while the round on the TV still has something to settle. */
+function canLeave(game, content) {
+  if (!['board', 'rapid', 'stakes'].includes(game.phase)) refuse('That does not work on this screen.');
+  if (game.phase === 'rapid' && game.rapid.turn) refuse('Finish this envelope first.');
+  if (game.phase !== 'stakes' || game.stakes.step === 'pick') return;
+  if (!resultsIn(game)) refuse('Finish the stakes first.');
+  if (knockOutChoices(game, content).length) refuse('Decide who goes out first.');
+}
+
 function enter(game, round, env) {
   const next = { ...game, round: round.id };
   const label = `go to ${round.name}`;
-  if (round.kind === 'final') return { game: startStakes(next, env), label, cue: { kind: 'final' } };
+  if (round.kind === 'stakes') return { game: startStakes(next, env), label, cue: { kind: 'stakes' } };
   return { game: { ...next, phase: round.kind }, label, cue: { kind: round.kind } };
 }
 

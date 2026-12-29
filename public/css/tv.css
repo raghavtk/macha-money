@@ -52,6 +52,8 @@ body.idle { cursor: none; }
   font: 800 48px/1 var(--text); letter-spacing: .04em; color: #fff;
   background: repeating-linear-gradient(-45deg, #1a0c12e8 0 26px, #3a1018e8 26px 52px);
 }
+/* Out of the game: an empty seat, so the teams still playing stand out */
+.plate.gone { background: #2b1219; color: #ffeccb8c; box-shadow: inset 0 0 0 4px #ffeccb30; } .plate.gone .number { background: none; box-shadow: inset 0 0 0 4px var(--c); }
 .stage[data-scene='board'] .teams { right: 332px; }
 .stage[data-scene='board'] .sign { box-shadow: 0 6px 0 #1c1012, 0 9px 0 #ffffff24, 0 12px 14px #0006; }
 .join-corner { position: absolute; right: 40px; bottom: 26px; z-index: 6; width: 270px; height: 128px; padding: 5px; border-radius: 14px; background: #fff; display: grid; grid-template-columns: 118px 1fr; align-items: center; gap: 10px; color: var(--ink); box-shadow: 0 7px 0 #0006; }
@@ -198,33 +200,33 @@ body.idle { cursor: none; }
 .heard .tick { width: 84px; height: 84px; margin-top: -4px; border-radius: 50%; display: grid; place-items: center; background: var(--c); box-shadow: inset 0 0 0 5px var(--ink); } .heard .tick svg { width: 58px; }
 .heard:not([data-mark=right]) { --paper: #cdbfae; } .heard:not([data-mark=right]) .tick { background: none; box-shadow: none; color: #221642aa; } .heard[data-mark=wrong] .tick { color: #a9141c; }
 
-/* Final */
-.final { padding: 172px 90px 200px; }
-.stage[data-sign='54'] .final { padding-top: 450px; }
+/* Stakes */
+.stakes { padding: 172px 90px 200px; }
+.stage[data-sign='54'] .stakes { padding-top: 450px; }
 .category { --paper: var(--paper-3); color: var(--ink); padding: 46px 70px 28px; max-width: 1700px; }
 .category h2 { font: 800 120px/1 var(--paint); text-shadow: none; white-space: nowrap; }
-.final .route { position: absolute; left: 60px; right: 60px; top: 190px; height: 330px; }
-.final .road { position: absolute; left: 30px; right: 30px; top: 164px; height: 16px; border-radius: 8px; background: var(--cream); }
-.final .ends { position: absolute; left: 0; right: 0; top: -2px; display: flex; justify-content: space-between; font: 700 40px/1 var(--text); }
-.final .stops { position: absolute; left: 0; right: 0; top: 0; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 20px; }
-.final .stop { position: relative; height: 690px; }
-.final .pin { position: absolute; left: 50%; top: 144px; width: 56px; height: 56px; margin-left: -28px; border-radius: 50%; background: var(--bus-dark); border: 9px solid var(--cream); }
-.final .stop.known .pin { background: var(--led); }
-.final .here { position: absolute; left: 0; right: 0; top: 224px; height: 430px; padding: 30px 22px 24px; display: grid; align-content: center; justify-items: center; gap: 10px; text-align: center; color: var(--ink); border-radius: 12px; }
-.final .here b { font: 800 60px/1 var(--text); width: 78px; height: 78px; border-radius: 50%; background: var(--ink); color: var(--cream); display: grid; place-items: center; padding-top: 12px; }
-.final .here strong { font: 800 56px/1 var(--text); font-stretch: 85%; text-wrap: balance; }
-.final .here time { font: 700 44px/1 var(--text); color: #a9141c; }
-.final .stop.unknown .here { background: #5b0910; box-shadow: inset 0 6px 14px #0007; color: #ffeccb88; }
-.final .stop.unknown .here b { background: none; color: #ffeccb77; font-size: 130px; width: auto; height: auto; }
-.final .stop.fresh .here { animation: drop .3s cubic-bezier(.2, 1.3, .4, 1) both; }
-.final .got { display: flex; gap: 8px; justify-content: center; min-height: 44px; }
-.final .got i { width: 44px; height: 44px; border-radius: 50%; background: var(--c); border: 4px solid var(--ink); display: grid; place-items: center; font: 800 28px/1 var(--text); color: var(--ink); padding-top: 4px; }
-.final .bus { position: absolute; top: 34px; left: 0; width: 220px; transition: transform .6s cubic-bezier(.4, 0, .2, 1); z-index: 2; }
-.final .picks .here { top: 236px; }
-.final .hint { position: absolute; left: 0; right: 0; top: 34px; text-align: center; font: 700 52px/1.1 var(--text); }
-.final .results { display: grid; gap: 16px; align-content: center; height: 100%; }
-.final .result { display: grid; grid-template-columns: 1fr auto 330px; align-items: center; column-gap: 40px; padding: 20px 36px 12px; border-radius: 14px; color: #1a0c12; background: var(--c); font: 800 54px/1 var(--text); animation: pop-in .2s both; }
-.final .result em { font-style: normal; font-weight: 600; font-size: 44px; } .final .result b { text-align: right; font-size: 66px; }
+.stakes .route { position: absolute; left: 60px; right: 60px; top: 190px; height: 330px; }
+.stakes .road { position: absolute; left: 30px; right: 30px; top: 164px; height: 16px; border-radius: 8px; background: var(--cream); }
+.stakes .ends { position: absolute; left: 0; right: 0; top: -2px; display: flex; justify-content: space-between; font: 700 40px/1 var(--text); }
+.stakes .stops { position: absolute; left: 0; right: 0; top: 0; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 20px; }
+.stakes .stop { position: relative; height: 690px; }
+.stakes .pin { position: absolute; left: 50%; top: 144px; width: 56px; height: 56px; margin-left: -28px; border-radius: 50%; background: var(--bus-dark); border: 9px solid var(--cream); }
+.stakes .stop.known .pin { background: var(--led); }
+.stakes .here { position: absolute; left: 0; right: 0; top: 224px; height: 430px; padding: 30px 22px 24px; display: grid; align-content: center; justify-items: center; gap: 10px; text-align: center; color: var(--ink); border-radius: 12px; }
+.stakes .here b { font: 800 60px/1 var(--text); width: 78px; height: 78px; border-radius: 50%; background: var(--ink); color: var(--cream); display: grid; place-items: center; padding-top: 12px; }
+.stakes .here strong { font: 800 56px/1 var(--text); font-stretch: 85%; text-wrap: balance; }
+.stakes .here time { font: 700 44px/1 var(--text); color: #a9141c; }
+.stakes .stop.unknown .here { background: #5b0910; box-shadow: inset 0 6px 14px #0007; color: #ffeccb88; }
+.stakes .stop.unknown .here b { background: none; color: #ffeccb77; font-size: 130px; width: auto; height: auto; }
+.stakes .stop.fresh .here { animation: drop .3s cubic-bezier(.2, 1.3, .4, 1) both; }
+.stakes .got { display: flex; gap: 8px; justify-content: center; min-height: 44px; }
+.stakes .got i { width: 44px; height: 44px; border-radius: 50%; background: var(--c); border: 4px solid var(--ink); display: grid; place-items: center; font: 800 28px/1 var(--text); color: var(--ink); padding-top: 4px; }
+.stakes .bus { position: absolute; top: 34px; left: 0; width: 220px; transition: transform .6s cubic-bezier(.4, 0, .2, 1); z-index: 2; }
+.stakes .picks .here { top: 236px; }
+.stakes .hint { position: absolute; left: 0; right: 0; top: 34px; text-align: center; font: 700 52px/1.1 var(--text); }
+.stakes .results { display: grid; gap: 16px; align-content: center; height: 100%; }
+.stakes .result { display: grid; grid-template-columns: 1fr auto 330px; align-items: center; column-gap: 40px; padding: 20px 36px 12px; border-radius: 14px; color: #1a0c12; background: var(--c); font: 800 54px/1 var(--text); animation: pop-in .2s both; }
+.stakes .result em { font-style: normal; font-weight: 600; font-size: 44px; } .stakes .result b { text-align: right; font-size: 66px; }
 
 /* Winner */
 .stage[data-scene='winner'] .teams { z-index: 7; }

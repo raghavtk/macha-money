@@ -1,9 +1,15 @@
-// Reads content/questions.json and checks it. The file belongs to whoever is
-// writing the questions, so this module never writes to it. Every problem is
-// reported in words that point at a board, a category and a clue.
+// Reads the content folder and checks it:
+//
+//   show.json              the name of the show and its rounds, in order
+//   categories/<id>.json   one category each, with its questions easiest first
+//   stakes.json            the questions for the stakes rounds
+//   rapid-fire.json        the envelopes for rapid fire
+//
+// The files belong to whoever writes the questions, so nothing here writes to
+// them. Every problem is reported in words that name the file and the question.
 
-import { readFileSync } from 'node:fs';
-import { knownRounds } from './rounds.js';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 
 const FORMATS = {
   text: {},
@@ -17,117 +23,173 @@ const FORMATS = {
   word: { clue: checkWord },
 };
 
-export const GROUPS = ['pokemon', 'pharmacy'];
+const GROUPS = ['pokemon', 'pharmacy'];
+const SHOW = 'show.json';
+const STAKES = 'stakes.json';
+const RAPID = 'rapid-fire.json';
+const categoryFile = (id) => `categories/${id}.json`;
 
-export function loadContent(path) {
-  let raw;
-  try {
-    raw = readFileSync(path, 'utf8');
-  } catch (error) {
-    const reason = error.code === 'ENOENT' ? 'The file does not exist.' : error.message;
-    return broken(`Could not read ${path}. ${reason}`);
-  }
-  return parseContent(raw);
+// ---------------------------------------------------------------- the folder
+
+function filesIn(folder) {
+  const list = (name) => {
+    try {
+      return readdirSync(join(folder, name)).filter((file) => file.endsWith('.json'));
+    } catch {
+      return [];
+    }
+  };
+  return [...list('.'), ...list('categories').map((file) => `categories/${file}`)];
 }
 
-export function parseContent(raw) {
-  let data;
-  try {
-    data = JSON.parse(raw.replace(/^\uFEFF/, ''));
-  } catch (error) {
-    return broken(describeSyntaxError(raw, error));
-  }
+/** Changes whenever a file in the folder is added, removed or saved. */
+export function stampOf(folder) {
+  return filesIn(folder).map((file) => {
+    try {
+      const { mtimeMs, size } = statSync(join(folder, file));
+      return `${file}:${mtimeMs}:${size}`;
+    } catch {
+      return file;
+    }
+  }).join('|');
+}
 
+export function loadContent(folder) {
+  const files = {};
+  const unreadable = [];
+  for (const file of filesIn(folder)) {
+    try {
+      files[file] = readFileSync(join(folder, file), 'utf8');
+    } catch (error) {
+      unreadable.push(`Could not read ${file}. ${error.message}`);
+    }
+  }
+  if (unreadable.length) return { ok: false, problems: unreadable, warnings: [] };
+  if (!files[SHOW]) return { ok: false, problems: [`There is no ${SHOW} in ${folder}. It lists the rounds of the game.`], warnings: [] };
+  return parseContent(files);
+}
+
+// ---------------------------------------------------------------- putting it together
+
+/** Takes the text of every file by name, and returns the show ready to play. */
+export function parseContent(files) {
   const problems = [];
   const warnings = [];
-  const say = (where) => (what) => problems.push(`${where}: ${what}`);
+  const say = (where) => (what) => void problems.push(`${where}: ${what}`);
+  const read = (file) => {
+    if (files[file] === undefined) return undefined;
+    try {
+      return JSON.parse(files[file].replace(/^\uFEFF/, ''));
+    } catch (error) {
+      problems.push(describeSyntaxError(file, files[file], error));
+      return null;
+    }
+  };
 
-  if (!isObject(data)) return broken('The file should hold one object, with "title", "boards" and "final".');
-  if (!isText(data.title)) problems.push('"title" is missing. It is the name of the show.');
-
-  const categoryIds = new Set();
-  if (!Array.isArray(data.boards) || data.boards.length === 0) {
-    problems.push('"boards" needs at least one board.');
-  } else {
-    data.boards.forEach((board, i) => checkBoard(board, i, { problems, warnings, categoryIds }));
+  const show = read(SHOW);
+  if (show === null) return { ok: false, problems, warnings };
+  if (!isObject(show)) return { ok: false, problems: [`${SHOW} should hold one object, with "title" and "rounds".`], warnings };
+  if (!isText(show.title)) problems.push(`${SHOW}: "title" is missing. It is the name of the show.`);
+  if (!Array.isArray(show.rounds) || show.rounds.length === 0) {
+    problems.push(`${SHOW}: "rounds" needs at least one round.`);
+    return { ok: false, problems, warnings };
   }
-  if (data.rapidFire !== undefined) checkRapidFire(data.rapidFire, say('Rapid fire'), warnings);
-  checkFinal(data.final, say('Final round'));
-  // The order can only be checked once the rounds themselves make sense.
-  if (!problems.length && data.roundOrder !== undefined) checkOrder(data, say('Round order'), warnings);
 
+  const used = new Set();
+  const category = (id, where) => {
+    const file = categoryFile(id);
+    if (used.has(id)) return void where(`"${id}" is on a board already.`);
+    used.add(id);
+    const data = read(file);
+    if (data === undefined) return void where(`there is no ${file}.`);
+    return data && checkCategory(data, file, problems, warnings) ? { ...data, id } : null;
+  };
+
+  const kinds = new Set(show.rounds.map((round) => round?.type));
+  const stakes = kinds.has('stakes') ? readStakes(read(STAKES), say(STAKES)) : null;
+  const rapidFire = kinds.has('rapid') ? readRapidFire(read(RAPID), say(RAPID), warnings) : null;
+
+  const rounds = show.rounds.map((round, i) => {
+    const name = round?.name ?? (round?.type === 'rapid' ? rapidFire?.title : undefined);
+    const where = say(`${SHOW}, ${isText(name) ? `"${name}"` : `round ${i + 1}`}`);
+    if (!isObject(round)) return where('this should be an object.');
+    const reader = ROUNDS[round.type];
+    if (!reader) return where(`"type" is "${round.type}". It should be ${Object.keys(ROUNDS).join(', ')}.`);
+    if (!isText(name)) return where('"name" is missing.');
+    const extra = reader(round, where, { category, stakes, warnings });
+    return { id: round.id ?? slug(name), kind: round.type, name, ...extra };
+  }).filter(Boolean);
+
+  const ids = rounds.map(({ id }) => id);
+  for (const id of new Set(ids.filter((each, i) => ids.indexOf(each) !== i))) {
+    problems.push(`${SHOW}: two rounds are called "${rounds.find((round) => round.id === id).name}". Give each its own name.`);
+  }
+  if (rounds.filter(({ kind }) => kind === 'rapid').length > 1) problems.push(`${SHOW}: rapid fire can only be played once.`);
+  if (!rounds.some(({ kind }) => kind === 'board') && !problems.length) problems.push(`${SHOW}: "rounds" needs at least one board.`);
+  const stakesRounds = rounds.filter(({ kind }) => kind === 'stakes').length;
+  if (stakes?.questions.length < stakesRounds) problems.push(`${STAKES}: there are ${stakesRounds} stakes rounds but only ${stakes.questions.length} questions.`);
   if (problems.length) return { ok: false, problems, warnings };
-  return { ok: true, content: data, warnings };
-}
 
-function broken(problem) {
-  return { ok: false, problems: [problem], warnings: [] };
-}
-
-function checkBoard(board, index, { problems, warnings, categoryIds }) {
-  const name = isText(board?.name) ? board.name : `Board ${index + 1}`;
-  if (!isObject(board)) return problems.push(`${name}: this should be an object.`);
-  if (!isText(board.name)) problems.push(`${name}: "name" is missing.`);
-  if (!Array.isArray(board.categories) || board.categories.length === 0) {
-    return problems.push(`${name}: "categories" needs at least one category.`);
+  if (rounds.at(-1).knockOut) warnings.push(`${SHOW}, "${rounds.at(-1).name}": nobody is knocked out of the last round, because the winner comes next.`);
+  for (const file of Object.keys(files)) {
+    const [, id] = /^categories\/(.+)\.json$/.exec(file) ?? [];
+    if (id && !used.has(id)) warnings.push(`${file} is not on any board.`);
   }
+  if (files['questions.json'] !== undefined) warnings.push('questions.json is not used any more. Questions are in the categories folder.');
+  return { ok: true, content: { title: show.title, event: show.event ?? '', rounds, stakes, rapidFire }, warnings };
+}
 
-  board.categories.forEach((category, i) => {
-    const title = isText(category?.title) ? `"${category.title}"` : `category ${i + 1}`;
-    const where = `${name}, ${title}`;
-    if (!isObject(category)) return problems.push(`${where}: this should be an object.`);
+const ROUNDS = {
+  board(round, where, { category, warnings }) {
+    const { points } = round;
+    const fine = Array.isArray(points) && points.length > 0 && points.every(isPositive) && new Set(points).size === points.length;
+    if (!fine) where('"points" should list what each row is worth, such as [100, 200, 300, 400, 500].');
+    if (!Array.isArray(round.categories) || round.categories.length === 0) return where('"categories" needs at least one category.');
+    const categories = round.categories.map((id) => category(id, where)).filter(Boolean);
+    if (!fine) return undefined;
+    return {
+      categories: categories.map((data) => {
+        if (data.clues.length < points.length) warnings.push(`${categoryFile(data.id)} has ${data.clues.length} questions for ${points.length} rows.`);
+        return {
+          ...data,
+          clues: data.clues.slice(0, points.length).map((clue, i) => ({ ...clue, points: points[i] })),
+          // Anything past the last row is one more backup.
+          spares: [...(data.spares ?? []), ...data.clues.slice(points.length)],
+        };
+      }),
+    };
+  },
 
-    if (!isText(category.title)) problems.push(`${where}: "title" is missing.`);
-    if (!isText(category.id)) {
-      problems.push(`${where}: "id" is missing. Each category needs its own id.`);
-    } else if (categoryIds.has(category.id)) {
-      problems.push(`${where}: the id "${category.id}" is used by another category too.`);
-    } else {
-      categoryIds.add(category.id);
+  stakes(round, where, { stakes }) {
+    if (round.knockOut !== undefined && typeof round.knockOut !== 'boolean') where('"knockOut" should be true or false.');
+    if (round.question !== undefined && stakes && !stakes.questions.some(({ id }) => id === round.question)) {
+      where(`there is no question "${round.question}" in ${STAKES}.`);
     }
+    return { knockOut: Boolean(round.knockOut), question: round.question ?? null };
+  },
 
-    const format = FORMATS[category.format];
-    if (!format) {
-      problems.push(`${where}: "format" is "${category.format}". It should be one of ${Object.keys(FORMATS).join(', ')}.`);
-    }
-    if (category.timerSeconds !== undefined && !isPositive(category.timerSeconds)) {
-      problems.push(`${where}: "timerSeconds" should be a number above 0.`);
-    }
-    if (category.punchlineBonus !== undefined && !isPositive(category.punchlineBonus)) {
-      problems.push(`${where}: "punchlineBonus" should be a number above 0.`);
-    }
-    if (category.highlight !== undefined && !isText(category.highlight)) {
-      problems.push(`${where}: "highlight" should be the letters to light up.`);
-    }
+  rapid: () => ({}),
+};
 
-    if (!Array.isArray(category.clues) || category.clues.length === 0) {
-      return problems.push(`${where}: "clues" needs at least one clue.`);
-    }
-    if (category.spares !== undefined && !Array.isArray(category.spares)) {
-      problems.push(`${where}: "spares" should be a list.`);
-    }
+// ---------------------------------------------------------------- checks
 
-    const seen = new Set();
-    category.clues.forEach((clue, n) => {
-      const label = isPositive(clue?.points) ? `the ${clue.points} clue` : `clue ${n + 1}`;
-      const at = `${where}, ${label}`;
-      if (isObject(clue)) {
-        if (!isPositive(clue.points)) {
-          problems.push(`${at}: "points" should be a number above 0.`);
-        } else if (seen.has(clue.points)) {
-          problems.push(`${at}: another clue in this category is also worth ${clue.points}.`);
-        }
-        seen.add(clue.points);
-      }
-      checkClue(clue, category, format, at, problems, warnings);
-    });
+function checkCategory(category, file, problems, warnings) {
+  const say = (what) => problems.push(`${file}: ${what}`);
+  if (!isObject(category)) return void say('this should be an object with "title", "format" and "clues".');
+  if (!isText(category.title)) say('"title" is missing.');
+  const format = FORMATS[category.format];
+  if (!format) say(`"format" is "${category.format}". It should be one of ${Object.keys(FORMATS).join(', ')}.`);
+  for (const key of ['timerSeconds', 'punchlineBonus']) {
+    if (category[key] !== undefined && !isPositive(category[key])) say(`"${key}" should be a number above 0.`);
+  }
+  if (category.highlight !== undefined && !isText(category.highlight)) say('"highlight" should be the letters to light up.');
+  if (category.spares !== undefined && !Array.isArray(category.spares)) return void say('"spares" should be a list.');
+  if (!Array.isArray(category.clues) || category.clues.length === 0) return void say('"clues" needs at least one question.');
 
-    const spares = Array.isArray(category.spares) ? category.spares : [];
-    spares.forEach((clue, n) => {
-      const label = spares.length > 1 ? `spare ${n + 1}` : 'the spare';
-      checkClue(clue, category, format, `${where}, ${label}`, problems, warnings);
-    });
-  });
+  const { clues, spares = [] } = category;
+  clues.forEach((clue, i) => checkClue(clue, category, format, `${file}, question ${i + 1}`, problems, warnings));
+  spares.forEach((clue, i) => checkClue(clue, category, format, `${file}, spare ${i + 1}`, problems, warnings));
+  return true;
 }
 
 function checkClue(clue, category, format, where, problems, warnings) {
@@ -138,13 +200,11 @@ function checkClue(clue, category, format, where, problems, warnings) {
   if (clue.hostNote !== undefined && !isText(clue.hostNote)) say('"hostNote" should be text.');
   format?.clue?.(clue, say);
 
-  // These would only look odd on the TV, so they do not stop the game.
-  if (isText(category.highlight) && isText(clue.answer) && !contains(clue.answer, category.highlight)) {
-    warnings.push(`${where}: the answer does not contain ${category.highlight}.`);
+  // This would only look odd on the TV, so it does not stop the game.
+  for (const letters of [category.highlight, category.format === 'letters' && clue.letters]) {
+    if (isText(letters) && isText(clue.answer) && !contains(clue.answer, letters)) warnings.push(`${where}: the answer does not contain ${letters}.`);
   }
-  if (category.format === 'letters' && isText(clue.letters) && isText(clue.answer) && !contains(clue.answer, clue.letters)) {
-    warnings.push(`${where}: the answer does not contain ${clue.letters}.`);
-  }
+  return undefined;
 }
 
 function checkSort(clue, say) {
@@ -184,12 +244,13 @@ function checkWord(clue, say) {
   }
 }
 
-function checkRapidFire(rapid, say, warnings) {
-  if (!isObject(rapid)) return say('"rapidFire" should be an object.');
+function readRapidFire(rapid, say, warnings) {
+  if (rapid === null) return null;
+  if (!isObject(rapid)) return void say('this file is missing, or it is not an object.');
   if (!isText(rapid.title)) say('"title" is missing.');
   if (!isPositive(rapid.secondsPerTeam)) say('"secondsPerTeam" should be a number above 0.');
   if (!isPositive(rapid.pointsPerAnswer)) say('"pointsPerAnswer" should be a number above 0.');
-  if (!Array.isArray(rapid.sets) || rapid.sets.length === 0) return say('"sets" needs at least one envelope.');
+  if (!Array.isArray(rapid.sets) || rapid.sets.length === 0) return void say('"sets" needs at least one envelope.');
 
   const ids = new Set();
   rapid.sets.forEach((set, i) => {
@@ -200,40 +261,43 @@ function checkRapidFire(rapid, say, warnings) {
     else if (ids.has(set.id)) say(`${name} has the id "${set.id}", which another envelope uses too.`);
     ids.add(set.id);
     if (!Array.isArray(set.questions) || set.questions.length === 0) return say(`${name} has no "questions".`);
-    set.questions.forEach((question, n) => {
+    return set.questions.forEach((question, n) => {
       if (!isText(question?.prompt)) say(`${name}, question ${n + 1}: "prompt" is missing.`);
       if (!isText(question?.answer)) say(`${name}, question ${n + 1}: "answer" is missing.`);
       if (question?.hostNote !== undefined && !isText(question.hostNote)) say(`${name}, question ${n + 1}: "hostNote" should be text.`);
     });
   });
-  if (rapid.sets.length < 4) warnings.push(`Rapid fire: there are only ${rapid.sets.length} envelopes, so with more teams than that somebody misses out.`);
+  if (rapid.sets.length < 4) warnings.push(`${RAPID}: there are only ${rapid.sets.length} envelopes, so with more teams than that somebody misses out.`);
+  return rapid;
 }
 
-function checkFinal(final, say) {
-  if (!isObject(final)) return say('"final" is missing.');
-  if (!isText(final.title)) say('"title" is missing.');
-  if (final.minimumMaxStake !== undefined && !isPositive(final.minimumMaxStake)) say('"minimumMaxStake" should be a number above 0.');
-  checkStakesQuestion(final, say);
-  if (final.alternates === undefined) return;
-  if (!Array.isArray(final.alternates)) return say('"alternates" should be a list.');
-  final.alternates.forEach((question, i) => {
-    const where = (what) => say(`alternate ${i + 1}: ${what}`);
+function readStakes(stakes, say) {
+  if (stakes === null) return null;
+  if (!isObject(stakes)) return void say('this file is missing, or it is not an object.');
+  if (stakes.minimumMaxStake !== undefined && !isPositive(stakes.minimumMaxStake)) say('"minimumMaxStake" should be a number above 0.');
+  if (!Array.isArray(stakes.questions) || stakes.questions.length === 0) return void say('"questions" needs at least one question.');
+  const ids = new Set();
+  stakes.questions.forEach((question, i) => {
+    const where = (what) => say(`${isText(question?.id) ? `"${question.id}"` : `question ${i + 1}`}: ${what}`);
     if (!isObject(question)) return where('this should be an object.');
+    if (!isText(question.id)) where('"id" is missing. Each question needs its own.');
+    else if (ids.has(question.id)) where('another question has the same id.');
+    ids.add(question.id);
     if (!isText(question.category)) where('"category" is missing. It is all the teams see before they stake.');
-    checkStakesQuestion(question, where);
+    return checkStakesQuestion(question, where);
   });
+  return stakes;
 }
 
 function checkStakesQuestion(question, say) {
-  for (const key of ['category', 'hostNote']) {
-    if (question[key] !== undefined && !isText(question[key])) say(`"${key}" should be text.`);
-  }
+  if (question.hostNote !== undefined && !isText(question.hostNote)) say('"hostNote" should be text.');
   if (question.format === 'text') {
     if (!isText(question.prompt)) say('"prompt" is missing.');
     if (!isText(question.answer)) say('"answer" is missing.');
-    return;
+    return undefined;
   }
   if (question.format !== 'order') return say(`"format" is "${question.format}". It should be order or text.`);
+  if (!isText(question.title)) say('"title" is missing.');
   const items = question.itemsOldestFirst;
   if (!Array.isArray(items) || items.length < 3) return say('"itemsOldestFirst" needs at least 3 items, oldest first.');
   items.forEach((item, i) => {
@@ -244,26 +308,10 @@ function checkStakesQuestion(question, say) {
   if (!Number.isInteger(needed) || needed < 1 || needed > items.length) {
     say(`"correctNeeded" should be a whole number from 1 to ${items.length}.`);
   }
+  return undefined;
 }
 
-function checkOrder(data, say, warnings) {
-  const known = knownRounds(data);
-  const order = data.roundOrder;
-  if (!Array.isArray(order)) return say('"roundOrder" should be a list of ids.');
-  const ids = known.map((round) => round.id);
-  for (const id of new Set(ids.filter((each, i) => ids.indexOf(each) !== i))) say(`two rounds have the id "${id}".`);
-  order.forEach((id, i) => {
-    if (!ids.includes(id)) say(`"${id}" is not the id of a round. The rounds are ${ids.join(', ')}.`);
-    else if (order.indexOf(id) !== i) say(`"${id}" is listed twice.`);
-  });
-  const last = known.find((round) => round.kind === 'final');
-  if (order.at(-1) !== last.id) say(`"${last.id}" has to be the last round, because the winner comes right after it.`);
-  for (const round of known) {
-    if (round !== last && !order.includes(round.id)) warnings.push(`Round order: "${round.id}" is not in the list, so it will not be played.`);
-  }
-}
-
-function describeSyntaxError(raw, error) {
+function describeSyntaxError(file, raw, error) {
   const byLine = /line (\d+) column (\d+)/.exec(error.message);
   const byPosition = /position (\d+)/.exec(error.message);
   let line;
@@ -275,11 +323,12 @@ function describeSyntaxError(raw, error) {
     [line, column] = [before.length, before.at(-1).length + 1];
   }
   const what = error.message.replace(/ in JSON at position.*$/s, '').replace(/ \(line.*$/s, '');
-  if (!line) return `The file is not valid JSON. ${what}. It may be cut off at the end.`;
+  if (!line) return `${file} is not valid JSON. ${what}. It may be cut off at the end.`;
   const text = raw.split('\n')[line - 1]?.trim().slice(0, 90) ?? '';
-  return `The file is not valid JSON at line ${line}, column ${column}. ${what}. Look for a missing comma or quote mark on this line or the one above it: ${text}`;
+  return `${file} is not valid JSON at line ${line}, column ${column}. ${what}. Look for a missing comma or quote mark on this line or the one above it: ${text}`;
 }
 
+const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || name;
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const isPositive = (value) => typeof value === 'number' && Number.isFinite(value) && value > 0;

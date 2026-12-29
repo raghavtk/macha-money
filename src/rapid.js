@@ -2,11 +2,11 @@
 // questions as it can before the clock runs out. Nobody buzzes, nothing is
 // deducted.
 
-import { addScore, inPhase, lowest, newTimer, paused, refuse, running, teamOf } from './basics.js';
+import { addScore, inPhase, lowest, newTimer, paused, playerOf, playing, refuse, running, teamOf } from './basics.js';
 
 export const freshRapid = () => ({ next: null, turn: null, done: [] });
 
-export const waitingForRapid = (game) => game.teams.filter(({ id }) => !game.rapid.done.some((result) => result.team === id));
+export const waitingForRapid = (game) => playing(game).filter(({ id }) => !game.rapid.done.some((result) => result.team === id));
 
 /** Who picks next: the team the host chose, or else the lowest score still waiting. */
 export function nextInRapid(game) {
@@ -37,7 +37,7 @@ export const rapidActions = {
   rapidTeam(game, { team }) {
     inPhase(game, 'rapid');
     if (game.rapid.turn) refuse('Finish this envelope first.');
-    const { name } = teamOf(game, team);
+    const { name } = playerOf(game, team);
     if (!waitingForRapid(game).some(({ id }) => id === team)) refuse(`${name} has had its turn.`);
     return { game: { ...game, rapid: { ...game.rapid, next: team } }, label: `${name} goes next`, cue: { kind: 'show' } };
   },
@@ -46,7 +46,7 @@ export const rapidActions = {
     inPhase(game, 'rapid');
     if (game.rapid.turn) refuse('Finish this envelope first.');
     const { rapidFire } = env.content;
-    const set = rapidFire?.sets.find((s) => s.id === id) ?? refuse('That envelope is no longer in the questions file.');
+    const set = rapidFire?.sets.find((s) => s.id === id) ?? refuse('That envelope is no longer in the questions.');
     if (game.rapid.done.some((result) => result.set === id)) refuse(`${set.title} has been used.`);
     const team = nextInRapid(game) ?? refuse('Every team has had its turn.');
     const turn = {

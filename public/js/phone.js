@@ -74,10 +74,10 @@ function sign() {
   const colour = me ? hexOf(team(me)) : undefined;
   const text = {
     pick: 'TICKETS PLEASE', wait: view.phase === 'lobby' ? 'YOU ARE ON' : 'WATCH THE TV', open: view.steal ? 'STEAL IT' : 'BUZZ IN', you: 'YOU ARE FIRST', yourTeam: 'YOUR TEAM IS IN',
-    late: 'TOO LATE', locked: 'HOLD ON!', timeUp: 'TIME UP', won: 'RIGHT, RIGHT!', wager: 'LAST BUS', order: 'LAST BUS', answer: 'LAST BUS', rapidPick: 'YOUR TURN', rapidReady: 'GET READY', rapidGo: 'NON-STOP', finalWon: 'RIGHT, RIGHT!', finalLost: 'HOLD ON!', champion: 'WINNER', runnerUp: 'LAST STOP',
+    late: 'TOO LATE', locked: 'HOLD ON!', timeUp: 'TIME UP', won: 'RIGHT, RIGHT!', wager: 'YOUR STAKE', order: 'IN ORDER', answer: 'YOUR ANSWER', off: 'WATCH THE TV', out: 'LAST STOP', rapidPick: 'YOUR TURN', rapidReady: 'GET READY', rapidGo: 'NON-STOP', stakesWon: 'RIGHT, RIGHT!', stakesLost: 'HOLD ON!', champion: 'WINNER', runnerUp: 'LAST STOP',
   }[state];
-  const alarm = ['late', 'locked', 'timeUp', 'finalLost'].includes(state);
-  led.show({ rows: 24, enter: 'wipe', lines: [{ text, colour: alarm ? '#ff4a3d' : ['open', 'won', 'finalWon', 'champion', 'rapidPick', 'rapidGo'].includes(state) ? colour : undefined }] });
+  const alarm = ['late', 'locked', 'timeUp', 'stakesLost', 'out'].includes(state);
+  led.show({ rows: 24, enter: 'wipe', lines: [{ text, colour: alarm ? '#ff4a3d' : ['open', 'won', 'stakesWon', 'champion', 'rapidPick', 'rapidGo'].includes(state) ? colour : undefined }] });
 }
 
 const shout = (big, small) => h('div', { class: 'shout' }, h('strong', {}, big), small && h('span', {}, small));
@@ -99,6 +99,8 @@ const SCREENS = {
 
   wait: () => quiet(view.phase === 'lobby' ? 'You are in' : 'Eyes on the TV', view.phase === 'lobby' ? 'This turns into your buzzer when a ticket opens.' : null),
   timeUp: () => quiet('Time up'),
+  off: () => quiet('Buzzers are off', 'Watch the TV. The host marks who was first.'),
+  out: () => shout('YOU’RE OUT', 'This is your stop. Heckle the others.'),
 
   open() {
     const button = h('button', { class: 'press', 'aria-label': 'Buzz' }, h('div', { class: 'knob' }, 'BUZZ', h('small', {}, view.steal ? `Steal ${rupees(view.points)}` : `For ${rupees(view.points)}`)));
@@ -116,8 +118,8 @@ const SCREENS = {
   rapidPick: () => shout('PICK ONE', 'Choose an envelope on the TV and tell the host.'),
   rapidReady: () => shout('READY?', 'Your whole team can answer. Say pass to skip.'),
   rapidGo: () => shout('SHOUT!', 'Say your answers out loud. Say pass to skip.'),
-  finalWon: () => shout(signed(view.points), 'You called it'),
-  finalLost: () => shout(view.points ? rupees(-view.points) : '₹0', view.points ? 'Not this time' : 'Nothing staked, nothing lost'),
+  stakesWon: () => shout(signed(view.points), 'You called it'),
+  stakesLost: () => shout(view.points ? rupees(-view.points) : '₹0', view.points ? 'Not this time' : 'Nothing staked, nothing lost'),
   champion: () => shout('YOU WON', 'Drinks are on everyone else'),
   runnerUp: () => shout(`No. ${view.place}`, 'Same bus next year?'),
 

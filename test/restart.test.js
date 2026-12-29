@@ -46,16 +46,16 @@ test('an edit to the questions shows up in a running game, and a broken edit doe
   const { world, host, tv } = await startedGame(t);
   await host.open('plain', 100);
   const edited = quiz();
-  edited.boards[0].categories[0].clues[0].prompt = 'A better question';
+  edited['categories/plain.json'].clues[0].prompt = 'A better question';
   world.write(edited);
   await tv.until((view) => view.clue?.prompt === 'A better question');
 
-  world.write('{ "title": "Test Quiz", ');
+  world.write({ 'show.json': '{ "title": "Test Quiz", ' });
   await host.until((view) => view.problems.length === 1);
   assert.equal(tv.view.clue.prompt, 'A better question');
   assert.equal('problems' in tv.view, false);
 
-  edited.boards[0].categories[0].clues.shift();
+  edited['show.json'].rounds[0].categories.shift();
   world.write(edited);
   await host.until((view) => view.clue.missing);
   await host.act('close');

@@ -1,12 +1,12 @@
 // Serves the three screens and carries messages between them and the session.
 
-import { createReadStream, statSync, unwatchFile, watchFile } from 'node:fs';
+import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import qrcode from 'qrcode-generator';
 import { WebSocketServer } from 'ws';
-import { loadContent } from './content.js';
+import { loadContent, stampOf } from './content.js';
 import { Refusal } from './basics.js';
 import { isLoopback, lanAddresses } from './net.js';
 import { Session } from './session.js';
@@ -28,7 +28,7 @@ const BEAT = 3000;
 
 export async function startApp({
   port = 2027,
-  questions = join(ROOT, 'content', 'questions.json'),
+  content = join(ROOT, 'content'),
   data = join(ROOT, 'data'),
   log = console,
 } = {}) {
@@ -66,6 +66,7 @@ export async function startApp({
       history: session.history,
       drafts: session.drafts,
       muted: session.muted,
+      buzzers: session.buzzers,
       cue: session.cue,
       rev: session.rev,
       now: Date.now(),
@@ -197,17 +198,23 @@ export async function startApp({
   }, BEAT);
 
   const readQuestions = () => {
-    const result = loadContent(questions);
+    const result = loadContent(content);
     session.setContent(result);
     if (!result.ok) {
-      log.error(`\nThere is a problem with ${questions}:`);
+      log.error(`\nThere is a problem in ${content}:`);
       for (const problem of result.problems) log.error(`  - ${problem}`);
       log.error(session.content ? 'The game carries on with the last good version.\n' : 'Fix it and save. The game picks it up by itself.\n');
     }
     for (const warning of result.warnings) log.warn(`Check this: ${warning}`);
   };
+  let stamp = stampOf(content);
   readQuestions();
-  watchFile(questions, { interval: 700 }, readQuestions);
+  const watch = setInterval(() => {
+    const latest = stampOf(content);
+    if (latest === stamp) return;
+    stamp = latest;
+    readQuestions();
+  }, 700);
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -222,7 +229,7 @@ export async function startApp({
     links: () => ({ tv: `http://localhost:${actualPort}/tv`, host: `http://localhost:${actualPort}/host`, phones: joinInfo().url }),
     async stop() {
       clearInterval(beat);
-      unwatchFile(questions, readQuestions);
+      clearInterval(watch);
       session.stop();
       for (const { socket } of clients) socket.terminate();
       sockets.close();

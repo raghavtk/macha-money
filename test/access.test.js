@@ -36,8 +36,8 @@ test('a phone or TV cannot do the host\'s job', async (t) => {
 test('the questions, the saved game and the code are not served', async (t) => {
   const { app } = await setUp(t);
   const get = (path) => fetch(`http://127.0.0.1:${app.port}${path}`).then(({ status }) => status);
-  for (const path of ['/content/questions.json', '/questions.json', '/data/game.json', '/server.js',
-    '/..%2fcontent%2fquestions.json', '/%2e%2e/content/questions.json', '/..%5ccontent%5cquestions.json', '/%']) {
+  for (const path of ['/content/show.json', '/show.json', '/data/game.json', '/server.js',
+    '/..%2fcontent%2fshow.json', '/%2e%2e/content/show.json', '/..%5ccontent%5cshow.json', '/%']) {
     assert.equal(await get(path), 404, path);
   }
   for (const page of ['/', '/tv', '/host']) assert.equal(await get(page), 200, page);
