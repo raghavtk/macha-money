@@ -1,0 +1,238 @@
+// The one owner of the game. Every screen sends requests here and gets a view
+// back; nobody else holds game state. A game is replaced, never edited, so
+// undo is a matter of putting an old one back.
+
+import { randomBytes } from 'node:crypto';
+import { COLOURS, MAX_NAME, Refusal, apply, createGame, defaultTeams, maxWager, paused, running, teamOf } from './game.js';
+import { fromLetters } from './views.js';
+
+const HISTORY_LIMIT = 80;
+const freshDrafts = () => ({ wagers: {}, orders: {}, ready: {} });
+
+export class Session {
+  /** `store` has load() and save(). `clock` is swapped out in tests. */
+  constructor({ store, clock = Date.now, onChange = () => {} }) {
+    this.store = store;
+    this.clock = clock;
+    this.onChange = onChange;
+    this.content = null;
+    this.problems = [];
+    this.warnings = [];
+    this.notice = null;
+    this.timeout = null;
+
+    const saved = store.load();
+    this.notice = store.notice ?? null;
+    this.hostKey = saved?.hostKey ?? randomBytes(9).toString('base64url');
+    this.muted = saved?.muted ?? false;
+    this.address = saved?.address ?? null;
+    this.counter = saved?.counter ?? 0;
+    this.rev = saved?.rev ?? 0;
+    this.cue = saved?.cue ?? null;
+    this.game = saved?.game ?? createGame();
+    this.history = saved?.history ?? [];
+    this.drafts = saved?.drafts ?? freshDrafts();
+
+    // A timer that was running when the laptop stopped picks up where it was.
+    if (saved && this.game.clue?.timer?.endsAt) {
+      this.game = withTimer(this.game, (timer) => running(paused(timer, saved.savedAt), this.clock()));
+    }
+    this.watchTimer();
+    // The host key has to survive a restart, even one before the first move.
+    this.save();
+  }
+
+  setContent(result) {
+    // A broken edit never takes down a game that is already running.
+    if (result.ok) this.content = result.content;
+    this.problems = result.ok ? [] : result.problems;
+    this.warnings = result.warnings;
+    this.onChange();
+  }
+
+  // -------------------------------------------------------------- host
+
+  host(message) {
+    switch (message.type) {
+      case 'undo': return this.undo(message.entry);
+      case 'mute': this.muted = Boolean(message.on); break;
+      case 'address': this.address = String(message.ip ?? ''); break;
+      case 'teamCount': this.setTeamCount(message.count); break;
+      case 'team': this.editTeam(message); break;
+      case 'wager': this.setWager(message.team, message.amount); break;
+      case 'order': this.setOrder(message.team, message.letters); break;
+      case 'ready': this.setReady(message.team, message.on); break;
+      // These say exactly what they change, so they are safe on a slightly old screen.
+      case 'score': return this.act(message);
+      default:
+        // Everything else acts on what the host was looking at. If a buzz landed
+        // a moment before the tap, the tap was meant for a screen that is gone.
+        if (message.rev !== this.rev) throw new Refusal('Something changed just before that tap. Have a look and tap again.');
+        return this.act(message);
+    }
+    return this.changed();
+  }
+
+  act(action) {
+    if (!this.content && action.type !== 'newGame') throw new Refusal('Fix the questions file first.');
+    const now = this.clock();
+    const env = {
+      content: this.content,
+      drafts: this.drafts,
+      now,
+      nextId: () => (this.counter += 1),
+      random: Math.random,
+    };
+    const { game, label, cue } = apply(this.game, action, env);
+
+    if (action.type !== 'timeUp') {
+      this.history.push({ id: env.nextId(), type: action.type, label, game: withTimer(this.game, (timer) => paused(timer, now), true), drafts: this.drafts });
+      if (this.history.length > HISTORY_LIMIT) this.history.shift();
+    }
+    if (['final', 'newGame'].includes(action.type)) this.drafts = freshDrafts();
+    if (action.type === 'finalNext') this.drafts = { ...this.drafts, ready: {} };
+    this.game = game;
+    this.rev += 1;
+    this.cue = { ...cue, id: env.nextId() };
+    this.changed();
+  }
+
+  /** Goes back to just before the given entry, along with anything that happened after it. */
+  undo(entryId) {
+    const at = this.history.findIndex((entry) => entry.id === entryId);
+    if (at === -1) throw new Refusal('That has already been undone.');
+    const entry = this.history[at];
+    this.history = this.history.slice(0, at);
+
+    const now = this.clock();
+    const names = new Map(this.game.teams.map((team) => [team.id, team]));
+    const teams = entry.game.teams.map((team) => {
+      const current = names.get(team.id);
+      return current ? { ...team, name: current.name, colour: current.colour } : team;
+    });
+    this.game = { ...entry.game, teams };
+    if (entry.type === 'newGame') this.drafts = entry.drafts;
+    if (this.game.phase === 'final') this.drafts = { ...this.drafts, ready: {} };
+
+    if (this.game.clue) {
+      // A new round number makes phones that still show the old screen harmless.
+      this.game = { ...this.game, clue: { ...this.game.clue, round: (this.counter += 1) } };
+      this.game = withTimer(this.game, (timer) => (timer.wasRunning ? running(timer, now) : timer));
+    }
+    this.rev += 1;
+    this.cue = { kind: 'undo', id: (this.counter += 1) };
+    this.changed();
+  }
+
+  setTeamCount(count) {
+    if (this.game.phase !== 'lobby') throw new Refusal('The number of teams is fixed once the game starts.');
+    if (![3, 4].includes(count)) throw new Refusal('Play with 3 or 4 teams.');
+    const { teams } = this.game;
+    const extra = defaultTeams(count).slice(teams.length).map((team) => ({
+      ...team,
+      colour: COLOURS.find((colour) => !teams.some((t) => t.colour === colour)),
+    }));
+    this.game = createGame([...teams.slice(0, count), ...extra]);
+    this.rev += 1;
+  }
+
+  editTeam({ team: id, name, colour }) {
+    const team = teamOf(this.game, id);
+    const next = { ...team };
+    if (name !== undefined) next.name = String(name).trim().slice(0, MAX_NAME) || defaultTeams(4)[Number(id) - 1].name;
+    let { teams } = this.game;
+    if (colour !== undefined && COLOURS.includes(colour)) {
+      // Two teams never share a colour. Taking a used one swaps them.
+      teams = teams.map((t) => (t.colour === colour ? { ...t, colour: team.colour } : t));
+      next.colour = colour;
+    }
+    this.game = { ...this.game, teams: teams.map((t) => (t.id === id ? next : t)) };
+  }
+
+  // -------------------------------------------------------------- phones
+
+  phone(client, message) {
+    switch (message.type) {
+      case 'join':
+        client.team = this.game.teams.some((team) => team.id === message.team) ? message.team : null;
+        return this.onChange();
+      case 'buzz':
+        if (!client.team) throw new Refusal('Pick a team first.');
+        if (typeof message.round !== 'number') throw new Refusal('The buzzers are closed.');
+        return this.act({ type: 'buzz', team: client.team, client: client.id, round: message.round });
+      case 'wager': this.setWager(client.team, message.amount); break;
+      case 'order': this.setOrder(client.team, message.letters); break;
+      case 'ready': this.setReady(client.team, message.on); break;
+      default: throw new Refusal('Unknown request.');
+    }
+    return this.changed();
+  }
+
+  // -------------------------------------------------------------- the final
+
+  setWager(team, amount) {
+    this.inStep('wager', team);
+    if (!Number.isFinite(amount)) throw new Refusal('A wager should be a number.');
+    const wager = Math.min(Math.max(0, Math.round(amount)), maxWager(this.game, this.content, team));
+    this.drafts = { ...this.drafts, wagers: { ...this.drafts.wagers, [team]: wager }, ready: { ...this.drafts.ready, [team]: false } };
+  }
+
+  setOrder(team, letters) {
+    this.inStep('order', team);
+    const order = Array.isArray(letters) ? fromLetters(this.game.final, letters) : [];
+    const valid = order.every((item) => item !== undefined) && new Set(order).size === order.length;
+    if (!valid) throw new Refusal('That order does not make sense.');
+    this.drafts = { ...this.drafts, orders: { ...this.drafts.orders, [team]: order }, ready: { ...this.drafts.ready, [team]: false } };
+  }
+
+  setReady(team, on) {
+    teamOf(this.game, team);
+    if (!['wager', 'order'].includes(this.game.final?.step)) throw new Refusal('There is nothing to lock in.');
+    this.drafts = { ...this.drafts, ready: { ...this.drafts.ready, [team]: Boolean(on) } };
+  }
+
+  inStep(step, team) {
+    teamOf(this.game, team);
+    if (this.game.phase !== 'final' || this.game.final.step !== step) throw new Refusal('Too late to change that.');
+  }
+
+  // -------------------------------------------------------------- upkeep
+
+  changed() {
+    this.watchTimer();
+    this.onChange();
+    this.save();
+  }
+
+  save() {
+    const { hostKey, muted, address, counter, rev, cue, game, history, drafts } = this;
+    this.store.save({ version: 1, savedAt: this.clock(), hostKey, muted, address, counter, rev, cue, game, history, drafts });
+  }
+
+  /** Ends the clue's timer on time, and saves each second so a crash loses at most one. */
+  watchTimer() {
+    clearTimeout(this.timeout);
+    const endsAt = this.game.clue?.timer?.endsAt;
+    if (!endsAt) return;
+    const left = endsAt - this.clock();
+    this.timeout = setTimeout(() => {
+      if (this.clock() >= endsAt) {
+        if (this.content) return this.act({ type: 'timeUp' });
+      }
+      this.save();
+      this.watchTimer();
+    }, Math.max(5, Math.min(1000, left)));
+    this.timeout.unref?.();
+  }
+
+  stop() {
+    clearTimeout(this.timeout);
+    this.save();
+  }
+}
+
+function withTimer(game, change, remember = false) {
+  if (!game.clue?.timer) return game;
+  const timer = change(game.clue.timer);
+  return { ...game, clue: { ...game.clue, timer: remember ? { ...timer, wasRunning: Boolean(game.clue.timer.endsAt) } : timer } };
+}

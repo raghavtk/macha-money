@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { startedGame } from './helpers.js';
+
+// Every hidden string in the test quiz contains "hidden", so nothing that has
+// reached a player's screen may contain it before the reveal.
+const leaked = (client) => client.heard.match(/[^"]*hidden[^"]*/g) ?? [];
+
+test('no format sends its answer, script, hint or secret title to the TV or phones early', async (t) => {
+  const { host, tv, phones } = await startedGame(t);
+  const players = [tv, ...Object.values(phones)];
+
+  for (const [index, columns] of [host.view.board.columns, null].entries()) {
+    if (index === 1) await host.act('board', { to: 1 });
+    for (const { id } of columns ?? host.view.board.columns) {
+      await host.open(id, 100);
+      const { prompt } = host.view.clue;
+      await tv.until((view) => view.clue?.prompt === prompt);
+      await host.act('buzz', { team: '1' });
+      await host.act('wrong');
+      await phones[1].until((view) => view.state === 'locked');
+      for (const player of players) assert.deepEqual(leaked(player), [], `${id} leaked`);
+      await host.act('close', { skip: true });
+      await tv.until((view) => view.phase === 'board');
+    }
+  }
+  assert.ok(host.heard.includes('hidden punchline'), 'the host does get the hidden parts');
+});
+
+test('the meaning, the hint, the answer and the punchline each arrive only when shown', async (t) => {
+  const { host, tv, phones } = await startedGame(t);
+  await host.act('board', { to: 1 });
+
+  await host.open('words', 100);
+  await host.act('show', { what: 'meaning' });
+  await tv.until((view) => view.clue.meaning === 'hidden meaning');
+  assert.equal(tv.heard.includes('hidden hint'), false);
+  assert.equal(tv.heard.includes('hidden language'), false);
+  await host.act('close', { skip: true });
+
+  await host.open('hidden-id-gives-it-away', 100);
+  await tv.until((view) => view.clue?.prompt === 'Ordinary question');
+  assert.equal(tv.view.clue.format, 'text', 'the TV is not told that a punchline is coming');
+  await host.act('reveal');
+  await tv.until((view) => view.clue.answer === 'hidden setup');
+  assert.equal(tv.heard.includes('hidden punchline'), false);
+  assert.equal(tv.heard.includes('hidden title'), false);
+  await host.act('punchline');
+  await tv.until((view) => view.clue.punchline === 'hidden punchline');
+  assert.equal(tv.view.clue.title, 'hidden title');
+  assert.equal(tv.view.board.columns[1].title, 'hidden title');
+
+  for (const phone of Object.values(phones)) assert.deepEqual(leaked(phone), []);
+});
+
+test('the final keeps dates, the right order and other teams\' wagers off the TV and phones', async (t) => {
+  const { host, tv, phones } = await startedGame(t);
+  await host.act('final');
+  await phones[1].until((view) => view.state === 'wager');
+  phones[1].send({ type: 'wager', amount: 137 });
+  await phones[1].until((view) => view.wager === 137);
+  await host.act('finalNext');
+  await phones[1].until((view) => view.state === 'order');
+  await tv.until((view) => view.final.step === 'order');
+
+  const inOrder = ['Ant', 'Bee', 'Cat', 'Dog', 'Eel'];
+  assert.deepEqual([...tv.view.final.items.map(({ name }) => name)].sort(), inOrder);
+  assert.notDeepEqual(tv.view.final.items.map(({ name }) => name), inOrder);
+  for (const player of [tv, ...Object.values(phones)]) assert.deepEqual(leaked(player), []);
+  for (const player of [tv, phones[2]]) assert.equal(player.heard.includes('137'), false);
+});
