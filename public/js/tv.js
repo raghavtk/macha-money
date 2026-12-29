@@ -517,6 +517,11 @@ const BODIES = {
 // Things that turn up on a clue after it has opened.
 const LATE = {
   sort(el, clue) {
+    // One size for every name, so a long one does not make its own card look different.
+    const names = [...el.querySelectorAll('.card strong')];
+    for (let size = 104; size > 30 && names.some((name) => name.scrollWidth > name.clientWidth); size -= 2) {
+      names.forEach((name) => { name.style.fontSize = `${size}px`; });
+    }
     if (!clue.groups) return el.querySelectorAll('.stamp').forEach((stamp) => stamp.remove());
     return el.querySelectorAll('.card').forEach((card, i) => {
       if ($('.stamp', card)) return;
