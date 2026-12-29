@@ -1,6 +1,6 @@
 # Macha Money
 
-A live party quiz for 3 or 4 teams, run from one Windows laptop. The TV shows the game, the host screen shows the answers and controls, and each player's phone is a buzzer. Nothing needs the internet once it is installed.
+A live party quiz for 3 or 4 teams, run from one Windows laptop. The TV shows the game, the host screen shows the answers and controls, and each player's phone is a buzzer. The buzzers can be turned off. Nothing needs the internet once it is installed.
 
 ## Start the game
 
@@ -39,9 +39,11 @@ If the code does not open on a phone:
 
 To host from your own phone, open **More** on the host screen and scan the code there. Keep that code off the TV, because it opens the answers.
 
-## If the phones fail
+## Play without the phone buzzers
 
-You can play the whole game without phones. On the host screen, open **More** and set **Phone buzzers** to **Off**. The phones then do nothing, and the TV hides the code. Teams shout or raise a hand, and you press the number of the team that was first. You can turn the buzzers back on at any time.
+On the host's start screen, set **Phone buzzers** to **Off**. During a game, the same switch is under **More**. It removes the buzzers from every screen at once: the TV hides the code and only shows the questions, and the phone page says to watch the TV. You can turn them back on at any time.
+
+Use another buzzer, such as a [BuzzIn.live](https://buzzin.live) room, or raised hands. Then press the number of the team that was first, so the game can keep score.
 
 | Key | What it does |
 | --- | --- |
@@ -52,17 +54,18 @@ You can play the whole game without phones. On the host screen, open **More** an
 | `U` | Undo |
 | `M` | Sound on or off |
 | `A` to `D` | Open an envelope in Rapid Fire |
+| `A` to `E` | Enter the order a team says, in a stakes round |
 
-In a stakes round, teams write their stake and answer on paper, and you type them on the host screen. If you want phone buzzers from somewhere else, open a [BuzzIn.live](https://buzzin.live) room and keep using the number keys here.
+In a stakes round, teams write their stake on paper, and you type it on the host screen.
 
 ## How a game runs
 
-The order comes from `rounds` in `content/show.json`. As planned: board 1, stakes, Rapid Fire, board 2, last stakes.
+The order comes from `rounds` in `content/show.json`. As planned: board 1, stakes, board 2, last stakes, and Rapid Fire as the finale.
 
 - **Boards:** the first team to buzz answers. Right adds the points. Wrong takes them away, locks that team out of the clue and opens it for a steal.
+- **Stakes:** every team sees the category and stakes points in secret. Then the question goes up, and the first team to buzz answers for its own stake. Right wins the stake. Wrong loses it, locks that team out and lets the others steal for theirs. A team that never buzzes keeps its points. A team can stake up to its whole score, or up to `minimumMaxStake` if its score is lower than that.
+- **Knock-out:** after a stakes round with `knockOut` on, the host sends the team in last place out of the game. If teams tie for last, the host chooses. The host can also keep everyone in. Two teams always reach the finale, so with three teams nobody goes out after the second stakes round.
 - **Rapid Fire:** the team with the lowest score picks an envelope first. Each team gets one timed run. Passes and wrong answers cost nothing.
-- **Stakes:** every team sees the category, stakes points in secret, then answers the same question. Right wins the stake and wrong loses it. A team can stake up to its whole score, or up to `minimumMaxStake` if its score is lower than that.
-- **Knock-out:** after a stakes round with `knockOut` on, the host sends the team in last place out of the game. If teams tie for last, the host chooses. The host can also keep everyone in.
 
 Every host action can be undone, one step at a time. To correct a score, click the team's score on the host screen.
 

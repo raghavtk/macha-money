@@ -3,10 +3,10 @@
 // knows about sockets, files or screens. Rapid fire and the stakes round have
 // files of their own.
 
-import { addScore, inPhase, newTimer, paused, playerOf, playing, refuse, running, teamOf } from './basics.js';
+import { addScore, inPhase, newTimer, paused, playerOf, playing, raceOf, refuse, running, teamOf, withRace, worthTo } from './basics.js';
 import { freshRapid, rapidActions, rapidTimeUp } from './rapid.js';
 import { boardOf, boardsOf, roundsOf } from './rounds.js';
-import { knockOutChoices, resultsIn, stakesActions, startStakes } from './stakes.js';
+import { allShown, heardOrder, knockOutChoices, raceOver, stakesActions, startStakes } from './stakes.js';
 
 export const COLOURS = ['marigold', 'sky', 'parrot', 'rani', 'jacaranda', 'jasmine'];
 const DEFAULT_NAMES = ['Majestic', 'Malleshwaram', 'Whitefield', 'Hebbal'];
@@ -55,14 +55,13 @@ export function cluesLeft(game, content) {
   );
 }
 
-export function buzzersOpen(clue, now) {
-  if (!clue || clue.revealed || clue.buzz || clue.timeUp) return false;
-  return !(clue.timer?.endsAt && clue.timer.endsAt <= now);
+export function buzzersOpen(race, now) {
+  if (!race || race.revealed || race.buzz || race.timeUp) return false;
+  return !(race.timer?.endsAt && race.timer.endsAt <= now);
 }
 
-export function teamsLeft(game) {
-  return playing(game).filter((team) => !game.clue.locked.includes(team.id));
-}
+/** The teams that have not had a go at this question yet. */
+export const teamsLeft = (game, race) => playing(game).filter(({ id }) => !race.locked.includes(id));
 
 // ---------------------------------------------------------------- actions
 
@@ -114,63 +113,60 @@ const ACTIONS = {
   // A buzz comes from a phone with the round it was looking at, or from the
   // host marking a team by hand. The host may overrule a timer that ran out.
   buzz(game, { team, round, client = null }, env) {
-    const { clue } = game;
+    const race = raceOf(game);
     const { name } = playerOf(game, team);
     const byHost = round === undefined;
-    if (!clue || clue.revealed) refuse('There is no clue to buzz on.');
-    if (clue.buzz) refuse('Someone buzzed first.');
-    if (clue.locked.includes(team)) refuse(`${name} already got this one wrong. Undo that first if it was a mistake.`);
-    if (!byHost && (round !== clue.round || !buzzersOpen(clue, env.now))) refuse('The buzzers are closed.');
+    if (!race || race.revealed) refuse('There is no question to buzz on.');
+    if (race.buzz) refuse('Someone buzzed first.');
+    if (race.locked.includes(team)) refuse(`${name} already got this one wrong. Undo that first if it was a mistake.`);
+    if (!byHost && (round !== race.round || !buzzersOpen(race, env.now))) refuse('The buzzers are closed.');
     return {
-      game: { ...game, clue: { ...clue, buzz: { id: env.nextId(), team, client }, timer: paused(clue.timer, env.now) } },
+      game: withRace(game, { buzz: { id: env.nextId(), team, client }, timer: paused(race.timer, env.now) }),
       label: `${name}'s buzz`,
       cue: { kind: 'buzz', team },
     };
   },
 
   right(game, _, env) {
-    const { clue } = game;
-    if (!clue?.buzz) refuse('Nobody has buzzed yet.');
-    const { team } = clue.buzz;
-    const stolen = clue.locked.length > 0;
+    const race = raceOf(game);
+    if (!race?.buzz) refuse('Nobody has buzzed yet.');
+    if (race.revealed) refuse('The answer is already out.');
+    const { team } = race.buzz;
+    const points = worthTo(game, team);
+    const heard = game.clue ? {} : heardOrder(race, team, env.drafts);
     return {
-      game: { ...addScore(game, team, clue.points), clue: { ...clue, winner: team, revealed: true, timer: paused(clue.timer, env.now) } },
+      game: withRace(addScore(game, team, points), { winner: team, ...heard, ...answerOut(game, env) }),
       label: `right answer for ${teamOf(game, team).name}`,
-      cue: { kind: stolen ? 'steal' : 'right', team, points: clue.points },
+      cue: { kind: race.locked.length ? 'steal' : 'right', team, points },
     };
   },
 
   wrong(game, _, env) {
-    const { clue } = game;
-    if (!clue?.buzz) refuse('Nobody has buzzed yet.');
-    if (clue.revealed) refuse('The answer is already out.');
-    const { team } = clue.buzz;
-    const locked = [...clue.locked, team];
+    const race = raceOf(game);
+    if (!race?.buzz) refuse('Nobody has buzzed yet.');
+    if (race.revealed) refuse('The answer is already out.');
+    const { team } = race.buzz;
+    const points = worthTo(game, team);
+    const heard = game.clue ? {} : heardOrder(race, team, env.drafts);
+    const locked = [...race.locked, team];
     const canSteal = locked.length < playing(game).length;
     return {
-      game: {
-        ...addScore(game, team, -clue.points),
-        clue: {
-          ...clue,
-          buzz: null,
-          locked,
-          round: env.nextId(),
-          timer: canSteal && !clue.timeUp ? running(clue.timer, env.now) : clue.timer,
-        },
-      },
+      game: withRace(addScore(game, team, -points), {
+        buzz: null,
+        locked,
+        ...heard,
+        round: env.nextId(),
+        timer: canSteal && !race.timeUp ? running(race.timer, env.now) : race.timer,
+      }),
       label: `wrong answer for ${teamOf(game, team).name}`,
-      cue: { kind: 'wrong', team, points: clue.points, canSteal },
+      cue: { kind: 'wrong', team, points, canSteal },
     };
   },
 
   reveal(game, _, env) {
-    const { clue } = game;
-    if (!clue || clue.revealed) refuse('There is nothing to reveal.');
-    return {
-      game: { ...game, clue: { ...clue, buzz: null, revealed: true, timer: paused(clue.timer, env.now) } },
-      label: 'reveal the answer',
-      cue: { kind: 'reveal' },
-    };
+    const race = raceOf(game);
+    if (!race || race.revealed) refuse('There is nothing to reveal.');
+    return { game: withRace(game, { buzz: null, ...answerOut(game, env) }), label: 'reveal the answer', cue: { kind: 'reveal' } };
   },
 
   show(game, { what }, env) {
@@ -284,12 +280,18 @@ const ACTIONS = {
 
 // ---------------------------------------------------------------- helpers
 
+/** What changes on a question when its race ends and the answer may come out. */
+function answerOut(game, env) {
+  const race = raceOf(game);
+  return { revealed: true, timer: paused(race.timer, env.now), ...(game.clue ? {} : raceOver(race)) };
+}
+
 /** Refuses while the round on the TV still has something to settle. */
 function canLeave(game, content) {
   if (!['board', 'rapid', 'stakes'].includes(game.phase)) refuse('That does not work on this screen.');
   if (game.phase === 'rapid' && game.rapid.turn) refuse('Finish this envelope first.');
   if (game.phase !== 'stakes' || game.stakes.step === 'pick') return;
-  if (!resultsIn(game)) refuse('Finish the stakes first.');
+  if (!allShown(game)) refuse('Finish the stakes first.');
   if (knockOutChoices(game, content).length) refuse('Decide who goes out first.');
 }
 

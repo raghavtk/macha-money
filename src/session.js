@@ -3,16 +3,15 @@
 // undo is a matter of putting an old one back.
 
 import { randomBytes } from 'node:crypto';
-import { Refusal, paused, playerOf, running, teamOf, timerOf, withTimer } from './basics.js';
+import { Refusal, paused, playerOf, raceOf, running, teamOf, timerOf, withRace, withTimer } from './basics.js';
 import { COLOURS, MAX_NAME, apply, createGame, defaultTeams } from './game.js';
 import { maxWager } from './stakes.js';
 import { fromLetters } from './views.js';
 
 const HISTORY_LIMIT = 80;
-const MAX_ANSWER = 60;
-// Stakes and answers belong to one question, so these start with none.
+// Stakes and orders belong to one question, so these start with none.
 const CLEARS_DRAFTS = ['round', 'stakesPick', 'stakesSwap', 'newGame'];
-const freshDrafts = () => ({ wagers: {}, orders: {}, answers: {}, ready: {} });
+const freshDrafts = () => ({ wagers: {}, orders: {}, ready: {} });
 
 export class Session {
   /** `store` has load() and save(). `clock` is swapped out in tests. */
@@ -70,8 +69,7 @@ export class Session {
       case 'team': this.editTeam(message); break;
       // What the host enters for a team is final, so it counts as locked in.
       case 'wager': this.setWager(message.team, message); this.setReady(message.team, true); break;
-      case 'order': this.setOrder(message.team, message); this.setReady(message.team, this.finished(message.team)); break;
-      case 'answer': this.setAnswer(message.team, message.text); this.setReady(message.team, this.finished(message.team)); break;
+      case 'order': this.setOrder(message.team, message); break;
       case 'ready': this.setReady(message.team, message.on); break;
       // These say exactly what they change, so they are safe on a slightly old screen.
       case 'score':
@@ -138,10 +136,8 @@ export class Session {
     if (cleared) this.drafts = cleared.drafts;
     if (this.game.phase === 'stakes') this.drafts = { ...this.drafts, ready: {} };
 
-    if (this.game.clue) {
-      // A new round number makes phones that still show the old screen harmless.
-      this.game = { ...this.game, clue: { ...this.game.clue, round: (this.counter += 1) } };
-    }
+    // A new round number makes phones that still show the old screen harmless.
+    if (raceOf(this.game)) this.game = withRace(this.game, { round: (this.counter += 1) });
     this.rev += 1;
     this.cue = { kind: 'undo', id: (this.counter += 1) };
     this.changed();
@@ -185,8 +181,6 @@ export class Session {
         if (typeof message.round !== 'number') throw new Refusal('The buzzers are closed.');
         return this.act({ type: 'buzz', team: client.team, client: client.id, round: message.round });
       case 'wager': this.setWager(client.team, message); break;
-      case 'order': this.setOrder(client.team, message); break;
-      case 'answer': this.setAnswer(client.team, message.text); break;
       case 'ready': this.setReady(client.team, message.on); break;
       default: throw new Refusal('Unknown request.');
     }
@@ -200,15 +194,17 @@ export class Session {
   // one `letter`), and never sends back a whole entry that may be out of date.
 
   setWager(team, { amount, by }) {
-    this.inStep('wager', team);
+    this.canStake(team);
     if (by !== undefined) amount = (this.drafts.wagers[team] ?? 0) + by;
     if (!Number.isFinite(amount)) throw new Refusal('A stake should be a number.');
     const wager = Math.min(Math.max(0, Math.round(amount)), maxWager(this.game, this.content, team));
     this.drafts = { ...this.drafts, wagers: { ...this.drafts.wagers, [team]: wager }, ready: { ...this.drafts.ready, [team]: false } };
   }
 
+  /** What the team that buzzed says out loud, tapped in by the host. */
   setOrder(team, { letters, letter, on }) {
-    this.inStep('order', team);
+    const race = raceOf(this.game);
+    if (this.game.phase !== 'stakes' || !race?.shuffle.length || race.buzz?.team !== team) throw new Refusal('Only the team that buzzed gives an order.');
     let order = Array.isArray(letters) ? fromLetters(this.game.stakes, letters) : [];
     if (letter !== undefined) {
       const [item] = fromLetters(this.game.stakes, [letter]);
@@ -218,30 +214,17 @@ export class Session {
     }
     const valid = order.every((item) => item !== undefined) && new Set(order).size === order.length;
     if (!valid) throw new Refusal('That order does not make sense.');
-    this.drafts = { ...this.drafts, orders: { ...this.drafts.orders, [team]: order }, ready: { ...this.drafts.ready, [team]: false } };
-  }
-
-  setAnswer(team, text) {
-    this.inStep('answer', team);
-    const answer = String(text ?? '').replace(/\s+/g, ' ').trimStart().slice(0, MAX_ANSWER);
-    this.drafts = { ...this.drafts, answers: { ...this.drafts.answers, [team]: answer }, ready: { ...this.drafts.ready, [team]: false } };
+    this.drafts = { ...this.drafts, orders: { ...this.drafts.orders, [team]: order } };
   }
 
   setReady(team, on) {
-    playerOf(this.game, team);
-    if (!['wager', 'order', 'answer'].includes(this.game.stakes?.step)) throw new Refusal('There is nothing to lock in.');
+    this.canStake(team);
     this.drafts = { ...this.drafts, ready: { ...this.drafts.ready, [team]: Boolean(on) } };
   }
 
-  finished(team) {
-    const { step, shuffle } = this.game.stakes;
-    if (step === 'order') return this.drafts.orders[team]?.length === shuffle.length;
-    return Boolean(this.drafts.answers[team]?.trim());
-  }
-
-  inStep(step, team) {
+  canStake(team) {
     playerOf(this.game, team);
-    if (this.game.phase !== 'stakes' || this.game.stakes.step !== step) throw new Refusal('Too late to change that.');
+    if (this.game.phase !== 'stakes' || this.game.stakes.step !== 'wager') throw new Refusal('Too late to change that.');
   }
 
   // -------------------------------------------------------------- upkeep
@@ -254,7 +237,7 @@ export class Session {
 
   save() {
     const { hostKey, muted, buzzers, address, counter, rev, cue, game, history, drafts } = this;
-    this.store.save({ version: 4, savedAt: this.clock(), hostKey, muted, buzzers, address, counter, rev, cue, game, history, drafts });
+    this.store.save({ version: 5, savedAt: this.clock(), hostKey, muted, buzzers, address, counter, rev, cue, game, history, drafts });
   }
 
   /** Ends a running timer on time, and saves each second so a crash loses at most one. */

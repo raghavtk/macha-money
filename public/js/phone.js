@@ -56,7 +56,7 @@ function draw() {
   // A screen is rebuilt only when it becomes a different one. Rebuilding under a
   // finger loses the tap, and teammates change these screens all the time.
   const parts = [state, view.round, mine?.name, mine?.colour, view.points, view.place, view.by && team(view.by).name, view.phase === 'lobby',
-    (view.items ?? (state === 'pick' ? teamList() : [])).map((item) => item.letter ?? item.id).join(), view.max, view.category, view.prompt];
+    (state === 'pick' ? teamList() : []).map(({ id: teamId }) => teamId).join(), view.max, view.category];
   const key = JSON.stringify(parts);
   const before = shown && JSON.parse(shown)[0];
   if (key !== shown) {
@@ -74,10 +74,10 @@ function sign() {
   const colour = me ? hexOf(team(me)) : undefined;
   const text = {
     pick: 'TICKETS PLEASE', wait: view.phase === 'lobby' ? 'YOU ARE ON' : 'WATCH THE TV', open: view.steal ? 'STEAL IT' : 'BUZZ IN', you: 'YOU ARE FIRST', yourTeam: 'YOUR TEAM IS IN',
-    late: 'TOO LATE', locked: 'HOLD ON!', timeUp: 'TIME UP', won: 'RIGHT, RIGHT!', wager: 'YOUR STAKE', order: 'IN ORDER', answer: 'YOUR ANSWER', off: 'WATCH THE TV', out: 'LAST STOP', rapidPick: 'YOUR TURN', rapidReady: 'GET READY', rapidGo: 'NON-STOP', stakesWon: 'RIGHT, RIGHT!', stakesLost: 'HOLD ON!', champion: 'WINNER', runnerUp: 'LAST STOP',
+    late: 'TOO LATE', locked: 'HOLD ON!', timeUp: 'TIME UP', won: 'RIGHT, RIGHT!', wager: 'YOUR STAKE', off: 'WATCH THE TV', out: 'LAST STOP', rapidPick: 'YOUR TURN', rapidReady: 'GET READY', rapidGo: 'NON-STOP', champion: 'WINNER', runnerUp: 'LAST STOP',
   }[state];
-  const alarm = ['late', 'locked', 'timeUp', 'stakesLost', 'out'].includes(state);
-  led.show({ rows: 24, enter: 'wipe', lines: [{ text, colour: alarm ? '#ff4a3d' : ['open', 'won', 'stakesWon', 'champion', 'rapidPick', 'rapidGo'].includes(state) ? colour : undefined }] });
+  const alarm = ['late', 'locked', 'timeUp', 'out'].includes(state);
+  led.show({ rows: 24, enter: 'wipe', lines: [{ text, colour: alarm ? '#ff4a3d' : ['open', 'won', 'champion', 'rapidPick', 'rapidGo'].includes(state) ? colour : undefined }] });
 }
 
 const shout = (big, small) => h('div', { class: 'shout' }, h('strong', {}, big), small && h('span', {}, small));
@@ -113,13 +113,11 @@ const SCREENS = {
   you: () => shout('YOU’RE IN', 'Say your answer out loud'),
   yourTeam: () => shout('TEAM IN', 'A teammate got there first. Help them answer.'),
   late: () => shout('TOO LATE', `${team(view.by).name} got in first. If they get it wrong, you can steal.`),
-  locked: () => shout('LOCKED OUT', `That cost you ${rupees(view.points)}. You are back on the next ticket.`),
+  locked: () => shout('LOCKED OUT', `That cost you ${rupees(view.points)}.${view.phase === 'stakes' ? '' : ' You are back on the next ticket.'}`),
   won: () => shout(signed(view.points), 'Right, right!'),
   rapidPick: () => shout('PICK ONE', 'Choose an envelope on the TV and tell the host.'),
   rapidReady: () => shout('READY?', 'Your whole team can answer. Say pass to skip.'),
   rapidGo: () => shout('SHOUT!', 'Say your answers out loud. Say pass to skip.'),
-  stakesWon: () => shout(signed(view.points), 'You called it'),
-  stakesLost: () => shout(view.points ? rupees(-view.points) : '₹0', view.points ? 'Not this time' : 'Nothing staked, nothing lost'),
   champion: () => shout('YOU WON', 'Drinks are on everyone else'),
   runnerUp: () => shout(`No. ${view.place}`, 'Same bus next year?'),
 
@@ -145,58 +143,6 @@ const SCREENS = {
     return el;
   },
 
-  answer() {
-    const title = h('h1', {}, view.prompt);
-    const note = h('p');
-    const input = h('input', { type: 'text', maxlength: '60', placeholder: 'Your answer', 'aria-label': 'Your answer', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done' });
-    const lock = h('button', { class: 'lock', onclick: () => { input.blur(); line.send({ type: 'ready', on: !view.ready }); } });
-    input.addEventListener('input', () => { line.send({ type: 'answer', text: input.value }); lock.disabled = !input.value.trim(); });
-    input.addEventListener('keydown', (event) => event.key === 'Enter' && input.blur());
-    const el = h('div', { class: 'form' }, title, input, note, lock);
-    el.update = () => {
-      // Never change the text under somebody who is typing it.
-      if (document.activeElement !== input) input.value = view.answer;
-      input.readOnly = view.ready;
-      note.textContent = view.ready ? 'Locked in. The host has it.' : 'Your whole team shares this answer.';
-      lock.textContent = view.ready ? 'Change it' : 'Lock it in';
-      lock.disabled = !view.ready && !input.value.trim();
-    };
-    return el;
-  },
-
-  order() {
-    const { items } = view;
-    const title = h('h1');
-    const lock = h('button', { class: 'lock', onclick: () => line.send({ type: 'ready', on: !view.ready }) });
-    // Shown at once, without waiting for the server. Its next view settles it.
-    const change = (message, order) => {
-      if (!line.send({ type: 'order', ...message })) return;
-      view = { ...view, order, ready: false };
-      draw();
-    };
-    const tap = (letter) => {
-      const { order } = view;
-      const on = !order.includes(letter);
-      change({ letter, on }, on ? [...order, letter] : order.filter((l) => l !== letter));
-    };
-    const stops = items.map(({ letter, name }) => h('button', { onclick: () => tap(letter) }, h('i'), name));
-    const el = h('div', { class: 'form' }, title, h('div', { class: 'stops' }, stops),
-      h('div', { class: 'row', style: { 'grid-template-columns': '1fr 2fr' } }, h('button', { onclick: () => change({ letters: [] }, []) }, 'Start over'), lock));
-    el.update = () => {
-      const { order, ready } = view;
-      const full = order.length === items.length;
-      title.textContent = ready ? 'Locked in' : full ? 'Happy with that?' : order.length ? 'What came next?' : 'Tap the oldest first';
-      lock.textContent = ready ? 'Change it' : 'Lock it in';
-      lock.disabled = !full;
-      items.forEach(({ letter, name }, i) => {
-        const at = order.indexOf(letter);
-        stops[i].classList.toggle('on', at >= 0);
-        stops[i].setAttribute('aria-label', at >= 0 ? `${name}, number ${at + 1}` : name);
-        $('i', stops[i]).textContent = at >= 0 ? at + 1 : '';
-      });
-    };
-    return el;
-  },
 };
 
 const snap = (value) => (value >= view.max ? view.max : Math.round(value / 100) * 100);

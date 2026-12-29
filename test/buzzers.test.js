@@ -53,6 +53,10 @@ test('with the buzzers off, phones do nothing and the host runs the game alone',
   await phones[1].until((_, { refusals }) => refusals.length === 2);
   host.send({ type: 'wager', team: '1', amount: 100 });
   await host.until((view) => view.stakes.entries[0].wager === 100);
+  await host.act('stakesNext');
+  await host.act('buzz', { team: '1' });
+  await host.act('right');
+  assert.equal(host.view.teams[0].score, 100);
 });
 
 test('the switch works in the middle of a clue, and it survives a restart', async (t) => {

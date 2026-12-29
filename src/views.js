@@ -3,10 +3,11 @@
 // TV and phone views name categories by position, because an id in the
 // content folder can give a joke away.
 
+import { raceOf, worthTo } from './basics.js';
 import { buzzersOpen, clueKey, cluesLeft, findClue, sparesLeft, teamsLeft } from './game.js';
 import { asked, nextInRapid, rightCount } from './rapid.js';
 import { boardOf, boardsOf, neighbours, roundNow, roundsOf } from './rounds.js';
-import { knockOutChoices, maxWager, nextResult, resultsIn, stakesChoices, thingsToShow } from './stakes.js';
+import { allShown, countCorrect, cutsLast, knockOutChoices, maxWager, stakesChoices, thingsToShow } from './stakes.js';
 
 const LETTERS = 'ABCDEFGHIJ';
 
@@ -53,7 +54,7 @@ export function tvView(session) {
   }
   if (game.phase === 'clue') view.clue = tvClue(content, game, now);
   if (game.phase === 'rapid') view.rapid = tvRapid(content, game);
-  if (game.phase === 'stakes') view.stakes = tvStakes(content, game, session.drafts);
+  if (game.phase === 'stakes') view.stakes = tvStakes(session);
   if (game.phase === 'winner') view.standings = standings(game);
   return view;
 }
@@ -77,7 +78,7 @@ function tvClue(content, game, now) {
     // A punchline clue looks like any other until the punchline is out.
     format: category.format === 'punchline' ? 'text' : category.format,
     prompt: entry.prompt,
-    open: buzzersOpen(clue, now) && teamsLeft(game).length > 0,
+    open: buzzersOpen(clue, now) && teamsLeft(game, clue).length > 0,
     buzz: clue.buzz?.team ?? null,
     locked: clue.locked,
     winner: clue.winner,
@@ -135,11 +136,21 @@ function tvRapid(content, game) {
 
 /** What every screen may know about the stakes round itself. */
 function stakesRound(content, game) {
-  const round = roundNow(game, content);
-  return { step: game.stakes.step, name: round?.name ?? 'Stakes', last: !neighbours(game, content).next, knockOut: Boolean(round?.knockOut), results: game.stakes.results, out: game.stakes.out };
+  const { step, buzz, locked, winner, revealed, out } = game.stakes;
+  return {
+    step,
+    name: roundNow(game, content)?.name ?? 'Stakes',
+    last: !neighbours(game, content).next,
+    knockOut: cutsLast(game, content),
+    buzz: buzz?.team ?? null,
+    locked,
+    winner,
+    revealed,
+    out,
+  };
 }
 
-function tvStakes(content, game, drafts) {
+function tvStakes({ content, game, drafts }) {
   const { stakes } = game;
   const { quiz } = stakes;
   const view = stakesRound(content, game);
@@ -161,6 +172,11 @@ function tvStakes(content, game, drafts) {
   } else {
     view.prompt = quiz.prompt;
   }
+  // A stake is a secret until its team plays for it.
+  if (stakes.buzz) {
+    view.stake = stakes.wagers[stakes.buzz.team];
+    if (quiz.format === 'order') view.said = toLetters(stakes, drafts.orders[stakes.buzz.team] ?? []);
+  }
   if (stakes.step !== 'reveal') return view;
 
   if (quiz.format === 'order') {
@@ -170,11 +186,9 @@ function tvStakes(content, game, drafts) {
       date: item.date,
       gotIt: game.teams.filter(({ id }) => stakes.orders[id]?.[place] === place).map(({ id }) => id),
     }));
-  } else if (stakes.shown) {
+  } else {
     view.answer = quiz.answer;
   }
-  // Stakes stay secret until everything has been shown.
-  if (stakes.shown === view.toShow) view.wagers = stakes.wagers;
   return view;
 }
 
@@ -196,7 +210,7 @@ export function phoneView(session, client) {
   if (!me) return { ...view, state: 'pick' };
 
   if (game.phase !== 'winner' && teams.find(({ id }) => id === me).out) return { ...view, state: 'out' };
-  if (game.phase === 'clue') return { ...view, ...phoneClue(game, client, now) };
+  if (raceOf(game)) return { ...view, ...phoneRace(game, client, now) };
   if (game.phase === 'rapid') return { ...view, ...phoneRapid(game, me) };
   if (game.phase === 'stakes' && content) return { ...view, ...phoneStakes(session, me) };
   if (game.phase === 'winner') {
@@ -206,18 +220,19 @@ export function phoneView(session, client) {
   return view;
 }
 
-function phoneClue(game, client, now) {
-  const { clue } = game;
-  const { points } = clue;
-  if (clue.buzz && !clue.revealed) {
-    if (clue.buzz.team === client.team) return { state: clue.buzz.client === client.id ? 'you' : 'yourTeam', points };
-    if (!clue.locked.includes(client.team)) return { state: 'late', by: clue.buzz.team, points };
+/** A clue, or a stakes question while the teams race for it. */
+function phoneRace(game, client, now) {
+  const race = raceOf(game);
+  const points = worthTo(game, client.team);
+  if (race.buzz && !race.revealed) {
+    if (race.buzz.team === client.team) return { state: race.buzz.client === client.id ? 'you' : 'yourTeam', points };
+    if (!race.locked.includes(client.team)) return { state: 'late', by: race.buzz.team, points };
   }
-  if (clue.winner === client.team) return { state: 'won', points };
-  if (clue.revealed) return { state: 'wait' };
-  if (clue.locked.includes(client.team)) return { state: 'locked', points };
-  if (clue.timeUp || !buzzersOpen(clue, now)) return { state: 'timeUp' };
-  return { state: 'open', round: clue.round, points, steal: clue.locked.length > 0 };
+  if (race.winner === client.team) return { state: 'won', points };
+  if (race.revealed) return { state: 'wait' };
+  if (race.locked.includes(client.team)) return { state: 'locked', points };
+  if (race.timeUp || !buzzersOpen(race, now)) return { state: 'timeUp' };
+  return { state: 'open', round: race.round, points, steal: race.locked.length > 0 };
 }
 
 function phoneRapid(game, me) {
@@ -230,23 +245,10 @@ function phoneRapid(game, me) {
 function phoneStakes(session, me) {
   const { content, game, drafts } = session;
   const { stakes } = game;
-  const ready = Boolean(drafts.ready[me]);
-  if (stakes.step === 'pick') return { state: 'wait' };
   if (stakes.step === 'wager') {
-    return { state: 'wager', category: stakes.quiz.category, wager: drafts.wagers[me] ?? 0, max: maxWager(game, content, me), ready };
+    return { state: 'wager', category: stakes.quiz.category, wager: drafts.wagers[me] ?? 0, max: maxWager(game, content, me), ready: Boolean(drafts.ready[me]) };
   }
-  if (stakes.step === 'order') {
-    return {
-      state: 'order',
-      items: stakes.shuffle.map((item, i) => ({ letter: LETTERS[i], name: stakes.quiz.itemsOldestFirst[item].name })),
-      order: toLetters(stakes, drafts.orders[me] ?? []),
-      needed: stakes.quiz.correctNeeded,
-      ready,
-    };
-  }
-  if (stakes.step === 'answer') return { state: 'answer', prompt: stakes.quiz.prompt, answer: drafts.answers[me] ?? '', ready };
-  const result = stakes.results.find((r) => r.team === me);
-  return result ? { state: result.won ? 'stakesWon' : 'stakesLost', points: Math.abs(result.points) } : { state: 'wait' };
+  return stakes.winner === me ? { state: 'won', points: stakes.wagers[me] } : { state: 'wait' };
 }
 
 export const toLetters = (stakes, order) => order.map((item) => LETTERS[stakes.shuffle.indexOf(item)]);
@@ -309,8 +311,8 @@ function hostClue({ content, game }, now) {
     bonus: clue.bonus,
     timer: clue.timer,
     timeUp: clue.timeUp,
-    open: buzzersOpen(clue, now) && teamsLeft(game).length > 0,
-    nobodyLeft: teamsLeft(game).length === 0,
+    open: buzzersOpen(clue, now) && teamsLeft(game, clue).length > 0,
+    nobodyLeft: teamsLeft(game, clue).length === 0,
   };
   if (!found) return { ...state, missing: true };
   const { category, entry } = found;
@@ -366,7 +368,8 @@ function hostStakes({ content, game, drafts }) {
     return view;
   }
   const ordering = quiz.format === 'order';
-  const live = (step, drafted, closed) => (stakes.step === step ? drafted : closed);
+  // Once a team has been marked, the order it gave is settled.
+  const orderOf = (id) => stakes.orders[id] ?? drafts.orders[id] ?? [];
   return {
     ...view,
     format: quiz.format,
@@ -381,16 +384,16 @@ function hostStakes({ content, game, drafts }) {
     solution: ordering ? quiz.itemsOldestFirst.map((item, place) => ({ ...item, letter: LETTERS[stakes.shuffle.indexOf(place)] })) : [],
     toShow: thingsToShow(quiz),
     shown: stakes.shown,
-    nextResult: nextResult(game)?.id ?? null,
-    done: resultsIn(game),
-    canSwap: choices.some(({ used }) => !used),
+    done: allShown(game),
+    nobodyLeft: teamsLeft(game, stakes).length === 0,
+    canSwap: !stakes.buzz && !stakes.locked.length && choices.some(({ used }) => !used),
     goingOut: knockOutChoices(game, content).map(({ id }) => id),
     entries: game.teams.filter(({ id, out }) => !out || id === stakes.out).map(({ id }) => ({
       team: id,
-      wager: live('wager', drafts.wagers[id], stakes.wagers[id]) ?? null,
+      wager: (stakes.step === 'wager' ? drafts : stakes).wagers[id] ?? null,
       max: maxWager(game, content, id),
-      order: toLetters(stakes, live('order', drafts.orders[id], stakes.orders[id]) ?? []),
-      answer: live('answer', drafts.answers[id], stakes.answers[id]) ?? '',
+      order: toLetters(stakes, orderOf(id)),
+      correct: countCorrect(orderOf(id)),
       ready: Boolean(drafts.ready[id]),
     })),
   };

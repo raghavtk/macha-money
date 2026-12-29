@@ -34,6 +34,21 @@ export function lowest(teams) {
   return teams.reduce((low, next) => (low && low.score <= next.score ? low : next), null);
 }
 
+// ---------------------------------------------------------------- the race
+
+// Teams race to buzz on a clue, and on a stakes question once the stakes are in.
+// Both hold the same fields: { round, buzz, locked, winner, revealed }.
+
+/** The question the teams are racing for, if there is one. */
+export const raceOf = (game) => game.clue ?? (game.phase === 'stakes' && game.stakes.step === 'question' ? game.stakes : null);
+
+export const withRace = (game, changes) => (game.clue
+  ? { ...game, clue: { ...game.clue, ...changes } }
+  : { ...game, stakes: { ...game.stakes, ...changes } });
+
+/** What a team plays for: the clue's points, or its own stake. */
+export const worthTo = (game, teamId) => (game.clue ? game.clue.points : game.stakes.wagers[teamId]);
+
 // ---------------------------------------------------------------- timers
 
 // A timer is { total, left, endsAt }. It runs while endsAt is set.

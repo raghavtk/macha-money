@@ -164,8 +164,4 @@ const EFFECTS = {
 };
 EFFECTS.rapid = EFFECTS.stakes;
 EFFECTS.envelope = EFFECTS.open;
-EFFECTS.stakesWon = EFFECTS.right;
-EFFECTS.stakesLost = EFFECTS.wrong;
-EFFECTS.stakesOrder = EFFECTS.board;
-EFFECTS.stakesReveal = EFFECTS.stakes;
 EFFECTS.knockOut = EFFECTS.timeUp;

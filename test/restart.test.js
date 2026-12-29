@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { quiz } from './quiz.js';
+import { knockOutQuiz, quiz } from './quiz.js';
 import { startedGame } from './helpers.js';
 
 const withoutClock = ({ now, tvs, tvSound, unassigned, join, hostLink, notice, ...view }) => ({
@@ -30,6 +30,31 @@ test('restarting the server in the middle of a steal brings back every screen as
   await again.undo();
   await again.undo();
   assert.equal(again.view.teams[0].score, 0, 'undo still reaches back past the restart');
+});
+
+test('restarting in the middle of a stakes question keeps the stakes, the order given so far and the race', async (t) => {
+  const { world, host, tv } = await startedGame(t, { content: knockOutQuiz() });
+  await host.act('round', { to: 'last' });
+  await host.act('stakesPick', { question: 'zoo' });
+  host.send({ type: 'wager', team: '1', amount: 300 });
+  host.send({ type: 'wager', team: '2', amount: 500 });
+  await host.until((view) => view.stakes.entries[1].wager === 500);
+  await host.act('stakesNext');
+  await host.act('buzz', { team: '1' });
+  const letter = host.view.stakes.solution[0].letter;
+  host.send({ type: 'order', team: '1', letter, on: true });
+  await tv.until((view) => view.stakes.said?.length === 1);
+  const before = { host: withoutClock(host.view), tv: withoutClock(tv.view) };
+
+  await world.restart();
+  const again = await world.connect('host');
+  assert.deepEqual(withoutClock(again.view), before.host);
+  assert.deepEqual(withoutClock((await world.connect('tv')).view), before.tv);
+  await again.act('wrong');
+  const phone = await world.connect('phone', { team: '2' });
+  assert.equal(phone.view.points, 500);
+  phone.send({ type: 'buzz', round: phone.view.round });
+  await again.until((view) => view.stakes.buzz === '2');
 });
 
 test('a running clock carries on from where it stopped', async (t) => {

@@ -107,12 +107,18 @@ export function quiz() {
   };
 }
 
-/** The same quiz with a stakes round after each board. The first one knocks a team out. */
+/** The same quiz in the order of a full night: a stakes round after each board, and rapid fire last. */
 export function knockOutQuiz() {
   const files = quiz();
   const { rounds } = files['show.json'];
-  rounds.splice(1, 0, { type: 'stakes', id: 'cut', name: 'First cut', knockOut: true, question: 'capitals' });
-  rounds.at(-1).question = 'zoo';
+  const [one, rapid, two, last] = rounds;
+  files['show.json'].rounds = [
+    one,
+    { type: 'stakes', id: 'cut', name: 'First cut', knockOut: true, question: 'capitals' },
+    two,
+    { ...last, knockOut: true, question: 'zoo' },
+    rapid,
+  ];
   files['stakes.json'].minimumMaxStake = 1000;
   files['stakes.json'].questions.push(
     { id: 'capitals', category: 'Capitals', format: 'text', prompt: 'Capital of Peru?', answer: 'hidden Lima', hostNote: 'hidden note' },
