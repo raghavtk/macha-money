@@ -43,10 +43,11 @@ kbd { display: none; min-width: 26px; padding: 5px 6px 2px; border-radius: 6px; 
 .dock .right { background: var(--go); color: #04230f; min-height: 104px; flex-direction: column; gap: 2px; }
 .dock .wrong { background: var(--stop); color: #2c0402; min-height: 104px; flex-direction: column; gap: 2px; }
 .dock .right small, .dock .wrong small { font-size: 18px; font-weight: 700; }
-.dock .team { min-height: 74px; background: var(--c); color: #1a0c12; font-size: 17px; font-weight: 800; font-stretch: 80%; overflow-wrap: anywhere; display: grid; place-content: center; justify-items: center; gap: 5px; padding: 10px 4px 6px; }
+.dock .teams { container-type: inline-size; }
+/* The longest word sets the size, so a name never breaks in the middle. */
+.dock .team { --size: 17px; min-height: 74px; background: var(--c); color: #1a0c12; font-size: min(var(--size), (100cqw / var(--n) - 15px) / (var(--letters) * .475)); font-weight: 800; font-stretch: 80%; overflow-wrap: anywhere; display: grid; place-content: center; justify-items: center; gap: 5px; padding: 10px 4px 6px; }
 .dock .team kbd { background: #0002; }
 .dock .minor { font-size: 17px; }
-@media (max-width: 420px) { .dock .row:has(.team:nth-child(4)) .team { font-size: 14px; font-stretch: 75%; } }
 
 /* Lobby */
 .steps { display: grid; gap: 22px; max-width: 760px; }
@@ -127,7 +128,7 @@ dialog .soft { color: var(--soft); font-size: 17px; overflow-wrap: anywhere; }
   #side { display: flex; flex-direction: column; background: #0e050a; overflow: auto; }
   .scores { grid-auto-flow: row; padding: 16px 16px 0; }
   .scores button { display: flex; justify-content: space-between; padding: 14px 18px 9px; } .scores small { font-size: 21px; } .scores b { font-size: 28px; }
-  .dock .team { font-size: 21px; font-stretch: 85%; min-height: 84px; }
+  .dock .team { --size: 21px; font-stretch: 85%; min-height: 84px; }
   .dock { padding: 16px; margin-top: auto; gap: 10px; } .dock .main { min-height: 92px; font-size: 28px; }
   .clue .ask { font-size: 30px; } .clue .quick { font-size: 46px; line-height: 1.1; } .clock { font-size: 44px; } .answer strong { font-size: 54px; } .script { font-size: 28px; }
   .shelf h3 { font-size: 21px; } .shelf .fares button { font-size: 24px; min-height: 56px; }

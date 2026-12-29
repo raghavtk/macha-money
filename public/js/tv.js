@@ -294,6 +294,7 @@ function drawTeams(cue) {
     plate.classList.toggle('up', up.includes(t.id));
     plate.classList.toggle('off', Boolean(clue && !clue.revealed && clue.locked.includes(t.id)));
     $('.name', plate).textContent = t.name;
+    plate.style.setProperty('--letters', Math.max(1, [...t.name].length));
     const score = $('.score', plate);
     if (phase === 'lobby') score.textContent = t.phones ? `${t.phones} aboard` : 'No phones yet';
     else if (['wager', 'order', 'answer'].includes(final?.step) && final.ready.includes(t.id)) score.textContent = 'Locked in';

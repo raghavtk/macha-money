@@ -124,9 +124,10 @@ const say = (text, colour) => h('div', { class: 'say', style: colour ? { '--c': 
 const main = (label, run, { key = ' ', cls = '', small } = {}) => h('button', { class: `main ${cls}`, data: { key }, onclick: guarded(run) }, h('span', {}, label), small && h('small', {}, small), h('kbd', {}, key === ' ' ? 'Space' : key.toUpperCase()));
 const minor = (label, run, disabled) => h('button', { class: 'minor', disabled: Boolean(disabled), onclick: guarded(run) }, label);
 const row = (...items) => h('div', { class: 'row' }, items);
-const teamButtons = (run, off = [], prefix = '') => h('div', { class: 'row' }, view.teams.map((t) => h('button', {
-  class: 'team', style: teamStyle(t), data: { key: t.id }, disabled: off.includes(t.id), onclick: guarded(() => run(t.id)),
-}, h('span', {}, prefix + t.name), h('kbd', {}, t.id))));
+const longestWord = (name) => Math.max(1, ...name.split(' ').map((word) => [...word].length));
+const teamButtons = (run, off = []) => h('div', { class: 'row teams', style: { '--n': view.teams.length } }, view.teams.map((t) => h('button', {
+  class: 'team', style: { ...teamStyle(t), '--letters': longestWord(t.name) }, data: { key: t.id }, disabled: off.includes(t.id), onclick: guarded(() => run(t.id)),
+}, h('span', {}, t.name), h('kbd', {}, t.id))));
 
 /** A second tap in the same place must not land on a button that just appeared there. */
 const guarded = (run) => (event) => {
