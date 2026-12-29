@@ -135,6 +135,13 @@ const EFFECTS = {
   tick(at) { noise(at, 0.03, { from: 2300, gain: 0.35, q: 6 }); },
   timeUp(at) { horn(at, 0.5, 0.6); },
   board(at) { for (let i = 0; i < 7; i += 1) noise(at + i * 0.045, 0.035, { from: 1800 + i * 260, gain: 0.22, q: 2 }); },
+  rapidGo(at) {
+    whistle(at, 0.1);
+    whistle(at + 0.15, 0.32);
+  },
+  // Up to ten of these in a minute, so they stay small.
+  rapidRight(at) { bell(at, 1.5, 0.22); },
+  rapidMiss(at) { tone(at, 190, 0.12, { to: 120, type: 'triangle', gain: 0.35 }); },
   final(at) {
     horn(at, 0.16);
     horn(at + 0.22, 0.5);
@@ -154,6 +161,8 @@ const EFFECTS = {
     whistle(at + 0.45, 0.4);
   },
 };
+EFFECTS.rapid = EFFECTS.final;
+EFFECTS.envelope = EFFECTS.open;
 EFFECTS.finalWon = EFFECTS.right;
 EFFECTS.finalLost = EFFECTS.wrong;
 EFFECTS.finalOrder = EFFECTS.board;

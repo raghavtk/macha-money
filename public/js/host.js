@@ -13,6 +13,7 @@ let line;
 let dockKey = '';
 let dockChanged = 0;
 let armed = true;
+let clockOffset = 0;
 
 // The key arrives in the link once, then lives in this browser.
 if (location.hash.length > 1) {
@@ -22,7 +23,7 @@ if (location.hash.length > 1) {
 
 line = connect({
   hello: () => ({ role: 'host', key: keep.get('localStorage', 'hostKey') }),
-  onView: (next) => { view = next; draw(); },
+  onView: (next) => { view = next; clockOffset = next.now - Date.now(); draw(); },
   onRefused: toast,
   onLine: (up) => { $('#lost').hidden = up; },
   onDenied: () => document.body.replaceChildren(h('div', { class: 'denied' },
@@ -88,13 +89,15 @@ function draw() {
   document.body.classList.toggle('waiting', Boolean(view.clue && !view.clue.buzz && !view.clue.revealed));
 
   const screen = view.ready ? SCREENS[view.phase]() : SCREENS.broken();
-  const place = `${view.phase}:${view.clue?.id ?? view.final?.step ?? view.board?.index}`;
+  const { turn } = view.rapid ?? {};
+  const place = `${view.phase}:${view.clue?.id ?? view.final?.step ?? (turn ? turn.id + turn.step : view.board?.id)}`;
   part('main', { kind: place, ...screen.data }, screen.main);
   if (drawn.place !== place) $('#main').scrollTop = 0;
   drawn.place = place;
 
   if (part('dock', { kind: 'dock', ...screen.dockData }, screen.dock)) {
-    const shape = [...$('#dock').querySelectorAll('button')].map((b) => b.textContent).join('|');
+    // In rapid fire the buttons look the same for every question, but a new question makes them new.
+    const shape = [turn?.marks.length, ...[...$('#dock').querySelectorAll('button')].map((b) => b.textContent)].join('|');
     if (shape !== dockKey) dockChanged = performance.now();
     dockKey = shape;
   }
@@ -133,6 +136,12 @@ const guarded = (run) => (event) => {
 
 // ---------------------------------------------------------------- screens
 
+const onward = () => act('round', { to: view.rounds.next.id });
+const whereAmI = (name) => {
+  const { previous } = view.rounds;
+  return h('div', { class: 'where' }, h('h1', {}, name), previous && h('button', { onclick: () => act('round', { to: previous.id }) }, `Back to ${previous.name}`));
+};
+
 const SCREENS = {
   broken: () => ({
     data: { problems: view.problems.length },
@@ -163,25 +172,32 @@ const SCREENS = {
   },
 
   board() {
-    const { board } = view;
-    const next = board.index + 1;
-    const hasNext = next < board.all.length;
-    const onward = () => (hasNext ? act('board', { to: next }) : act('final'));
+    const { board, rounds: { next } } = view;
     return {
       data: { board },
       main: () => [
-        h('div', { class: 'where' }, h('h1', {}, board.name),
-          board.index > 0 && h('button', { onclick: () => act('board', { to: board.index - 1 }) }, 'Previous board')),
+        whereAmI(board.name),
         h('div', { class: 'shelf' }, board.columns.map((column) => h('section', {}, h('h3', {}, column.title),
           h('div', { class: 'fares' }, column.slots.map((slot, y) => h('button', {
             style: { '--paper': paper(y) }, disabled: slot.played, 'aria-label': `${column.title}, ${slot.points}${slot.played ? ', played' : ''}`,
             onclick: () => act('open', { category: column.id, points: slot.points }),
           }, rupees(slot.points))))))),
       ],
-      dockData: { left: board.left, index: board.index },
+      dockData: { left: board.left, id: board.id, next },
       dock: () => (board.left
-        ? [say(`Tap the ticket they pick. ${board.left} left.`, 'var(--go)'), minor(hasNext ? `Move on to board ${next + 1}` : 'Move on to the final', onward)]
-        : [say('That was the last ticket.'), main(hasNext ? `Go to board ${next + 1}` : 'Start the final', onward)]),
+        ? [say(`Tap the ticket they pick. ${board.left} left.`, 'var(--go)'), next && minor(`Move on to ${next.name}`, onward)]
+        : [say('That was the last ticket.'), next && main(`Go to ${next.name}`, onward)]),
+    };
+  },
+
+  rapid() {
+    const { rapid } = view;
+    const { timer, ...turn } = rapid.turn ?? {};
+    return {
+      data: { rapid: { ...rapid, turn }, teams: view.teams },
+      main: () => rapidNotes(rapid),
+      dockData: { rapid: { ...rapid, turn }, teams: view.teams, next: view.rounds.next },
+      dock: () => rapidDock(rapid),
     };
   },
 
@@ -289,61 +305,174 @@ function clueDock(clue) {
   ];
 }
 
-// ---------------------------------------------------------------- the final
+// ---------------------------------------------------------------- rapid fire
+
+const tick = (right) => h('span', { class: `tick ${right ? 'yes' : ''}` }, right ? 'Right' : 'Not right');
+
+function rapidNotes(rapid) {
+  const { turn } = rapid;
+  if (!turn) {
+    return [whereAmI(rapid.title), h('div', { class: 'entries' },
+      rapid.rule && h('p', { class: 'note' }, rapid.rule),
+      view.teams.map((t) => {
+        const result = rapid.done.find((r) => r.team === t.id);
+        const next = rapid.next === t.id;
+        return h('div', { class: 'entry', style: teamStyle(t) }, h('div', { class: 'line' }, t.name,
+          result ? h('span', {}, `${result.right} right, ${signed(result.points)}`)
+            : next ? h('span', { class: 'good' }, 'Picks now')
+              : h('button', { onclick: () => act('rapidTeam', { team: t.id }) }, 'Go next instead')));
+      }))];
+  }
+
+  const who = team(turn.team);
+  if (turn.step === 'over') {
+    const toggle = (question) => act('rapidMark', { turn: turn.id, question, right: !turn.marks[question] });
+    return h('div', { class: 'entries' }, h('h1', {}, `${turn.right} right, ${signed(turn.right * turn.points)}`),
+      h('p', { class: 'note' }, 'Tap a question to change its mark. The points follow.'),
+      turn.questions.slice(0, turn.asked).map((q, i) => h('button', { class: 'marked', 'aria-pressed': String(Boolean(turn.marks[i])), onclick: () => toggle(i) },
+        h('span', {}, q.prompt, h('strong', {}, q.answer)),
+        turn.marks[i] === undefined ? h('span', { class: 'tick bell' }, 'Bell rang. Right?') : tick(turn.marks[i]))));
+  }
+
+  const at = turn.marks.length;
+  const [now, next] = turn.questions.slice(at);
+  const ready = turn.step === 'ready';
+  return h('div', { class: 'clue' },
+    h('div', { class: 'head' }, h('span', {}, `${who.name}, question ${at + 1} of ${turn.questions.length}`), h('span', { class: 'clock', data: { clock: '' } }, clockText())),
+    ready && h('p', { class: 'note' }, 'This is the first question. The TV shows it when you start the clock.'),
+    h('p', { class: 'ask quick' }, now.prompt),
+    h('div', { class: 'answer pinned' }, h('span', {}, 'Answer'), h('strong', {}, now.answer)),
+    now.hostNote && h('p', { class: 'note' }, now.hostNote),
+    !ready && next && h('p', { class: 'upnext' }, 'Next: ', next.prompt));
+}
+
+function rapidDock(rapid) {
+  const { turn } = rapid;
+  const { next } = view.rounds;
+  if (!turn) {
+    if (!rapid.next) return [say('Every team has played.', 'var(--go)'), next && main(`Go to ${next.name}`, onward)];
+    const who = team(rapid.next);
+    return [say(`Which envelope does ${who.name} want?`, colourOf(who)),
+      row(rapid.sets.map((set, i) => {
+        const key = 'abcdefghij'[i];
+        return h('button', { class: 'team envelope', style: { '--c': paper(i) }, data: { key }, disabled: Boolean(set.used), onclick: guarded(() => act('rapidOpen', { set: set.id })) }, h('span', {}, set.title), h('kbd', {}, key.toUpperCase()));
+      })),
+      next && minor(`Move on to ${next.name}`, onward)];
+  }
+
+  const who = team(turn.team);
+  if (turn.step === 'ready') return [say(`${who.name}, ${rapid.seconds} seconds.`, colourOf(who)), main('Start the clock', () => act('rapidGo'))];
+  if (turn.step === 'over') return [say(`${who.name} is done.`, colourOf(who)), main('Back to the envelopes', () => act('rapidClose'))];
+  const mark = (right) => () => act('rapidMark', { turn: turn.id, question: turn.marks.length, right });
+  return [
+    row(main('Pass or wrong', mark(false), { key: 'w', cls: 'wrong', small: 'No points lost' }), main('Right', mark(true), { key: 'r', cls: 'right', small: signed(turn.points) })),
+    turn.live ? minor('Stop the clock', () => act('rapidStop')) : main('Carry on', () => act('rapidGo')),
+  ];
+}
+
+function clockText() {
+  const timer = view.rapid?.turn?.timer;
+  if (!timer) return '';
+  const left = Math.ceil((timer.endsAt ? Math.max(0, timer.endsAt - Date.now() - clockOffset) : timer.left) / 1000);
+  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}${timer.endsAt || view.rapid.turn.step === 'ready' ? '' : ', stopped'}`;
+}
+setInterval(() => { const el = $('[data-clock]'); if (el && view.rapid?.turn) el.textContent = clockText(); }, 200);
+
+// ---------------------------------------------------------------- the stakes round
+
+function entryCard(entry, state, ...tools) {
+  const t = team(entry.team);
+  return h('div', { class: 'entry', style: teamStyle(t) },
+    h('div', { class: 'line' }, t.name, h('span', { class: entry.ready ? 'good' : '' }, entry.ready ? 'Locked in' : state)), tools);
+}
+
+function typed(value, label, placeholder, save, extra = {}) {
+  const input = h('input', { value, placeholder, 'aria-label': label, enterkeyhint: 'done', autocomplete: 'off', ...extra });
+  input.addEventListener('change', () => save(input.value));
+  input.addEventListener('keydown', (event) => event.key === 'Enter' && input.blur());
+  return input;
+}
+
+const said = (entry) => (entry.answer.trim() ? `“${entry.answer.trim()}”` : 'nothing');
 
 function finalNotes(final) {
+  if (final.step === 'pick') {
+    return h('div', { class: 'entries' }, h('h1', {}, final.name),
+      h('p', { class: 'note' }, 'Pick the question. The teams only see its category until their stakes are in.'),
+      final.choices.map((choice) => h('div', { class: 'entry choice' }, h('div', { class: 'line' }, choice.category), h('p', {}, choice.prompt), choice.answer && h('p', {}, 'Answer: ', h('b', {}, choice.answer)), choice.note && h('p', { class: 'note' }, choice.note))));
+  }
+
+  const question = final.format === 'order'
+    ? h('ul', { class: 'key-list' }, final.solution.map((item, i) => h('li', { class: final.step === 'reveal' && i < final.shown ? 'done' : '' }, h('b', {}, item.letter), item.name, h('span', {}, item.date))))
+    : h('div', { class: 'answer' }, h('span', {}, final.prompt), h('strong', {}, final.answer));
+
   if (final.step === 'wager') {
-    return h('div', { class: 'entries' }, h('h1', {}, final.title), h('p', {}, final.rule),
-      h('p', { class: 'note' }, 'Phones can enter these. For a team without one, type it here.'),
+    return h('div', { class: 'entries' }, h('h1', {}, final.category),
+      h('p', { class: 'note' }, 'Phones can enter their own stake. For a team without one, type it here.'),
       final.entries.map((entry) => {
-        const t = team(entry.team);
-        const input = h('input', { inputmode: 'numeric', value: entry.wager === null ? '' : String(entry.wager), placeholder: 'No wager', 'aria-label': `Wager for ${t.name}`, enterkeyhint: 'done' });
-        const set = (amount) => act('wager', { team: t.id, amount });
-        input.addEventListener('change', () => input.value.trim() && set(Number(input.value.replace(/[^\d]/g, ''))));
-        input.addEventListener('keydown', (event) => event.key === 'Enter' && input.blur());
-        return h('div', { class: 'entry', style: teamStyle(t) },
-          h('div', { class: 'line' }, t.name, h('span', { class: entry.ready ? 'good' : '' }, entry.ready ? 'Locked in' : `Up to ${rupees(entry.max)}`)),
-          h('div', { class: 'tools' }, h('button', { onclick: () => set((entry.wager ?? 0) - 100), 'aria-label': `${t.name}, 100 less` }, '−100'), input,
-            h('button', { onclick: () => set((entry.wager ?? 0) + 100), 'aria-label': `${t.name}, 100 more` }, '+100'), h('button', { onclick: () => set(entry.max) }, 'All in')));
+        const { name } = team(entry.team);
+        const set = (amount) => act('wager', { team: entry.team, amount });
+        const input = typed(entry.wager === null ? '' : String(entry.wager), `Stake for ${name}`, 'No stake', (text) => text.trim() && set(Number(text.replace(/[^\d]/g, ''))), { inputmode: 'numeric' });
+        return entryCard(entry, `Up to ${rupees(entry.max)}`,
+          h('div', { class: 'tools' }, h('button', { onclick: () => set((entry.wager ?? 0) - 100), 'aria-label': `${name}, 100 less` }, '−100'), input,
+            h('button', { onclick: () => set((entry.wager ?? 0) + 100), 'aria-label': `${name}, 100 more` }, '+100'), h('button', { onclick: () => set(entry.max) }, 'All in')));
       }));
   }
 
-  const solution = h('ul', { class: 'key-list' }, final.solution.map((item, i) => h('li', { class: final.step === 'reveal' && i < final.shown ? 'done' : '' }, h('b', {}, item.letter), item.name, h('span', {}, item.date))));
   if (final.step === 'order') {
-    return h('div', { class: 'entries' }, h('h1', {}, 'Oldest to newest'), solution,
+    return h('div', { class: 'entries' }, h('h1', {}, 'Oldest to newest'), question,
       final.entries.map((entry) => {
-        const t = team(entry.team);
-        const pick = (letter) => act('order', { team: t.id, letters: entry.order.includes(letter) ? entry.order.filter((l) => l !== letter) : [...entry.order, letter] });
-        return h('div', { class: 'entry', style: teamStyle(t) },
-          h('div', { class: 'line' }, t.name, h('span', { class: entry.ready ? 'good' : '' }, entry.ready ? 'Locked in' : entry.order.length === final.items.length ? 'All in order' : `${entry.order.length} of ${final.items.length}`)),
+        const pick = (letter) => act('order', { team: entry.team, letters: entry.order.includes(letter) ? entry.order.filter((l) => l !== letter) : [...entry.order, letter] });
+        return entryCard(entry, entry.order.length === final.items.length ? 'All in order' : `${entry.order.length} of ${final.items.length}`,
           h('div', { class: 'tools order', style: { '--n': final.items.length } },
             final.items.map(({ letter }) => h('button', { class: `pick ${entry.order.includes(letter) ? 'used' : ''}`, onclick: () => pick(letter) }, letter, entry.order.includes(letter) && h('sup', {}, entry.order.indexOf(letter) + 1))),
-            h('button', { onclick: () => act('order', { team: t.id, letters: [] }) }, 'Clear')));
+            h('button', { onclick: () => act('order', { team: entry.team, letters: [] }) }, 'Clear')));
       }));
   }
-  return h('div', { class: 'entries' }, h('h1', {}, 'The right order'), solution,
+
+  if (final.step === 'answer') {
+    return h('div', { class: 'entries' }, question, final.note && h('p', { class: 'note' }, final.note),
+      final.entries.map((entry) => entryCard(entry, entry.answer ? 'Typing' : 'Nothing yet',
+        typed(entry.answer, `Answer from ${team(entry.team).name}`, 'Type it here if they have no phone', (text) => act('answer', { team: entry.team, text }), { maxlength: '60' }))));
+  }
+
+  return h('div', { class: 'entries' }, final.format === 'order' && h('h1', {}, 'The right order'), question, final.note && h('p', { class: 'note' }, final.note),
     final.entries.map((entry) => {
       const result = final.results.find((r) => r.team === entry.team);
-      return h('div', { class: 'entry', style: teamStyle(team(entry.team)) }, h('div', { class: 'line' }, team(entry.team).name,
-        h('span', {}, result ? `${result.correct} right, ${signed(result.points)}` : `Said ${entry.order.join(' ') || 'nothing'}, wagered ${rupees(entry.wager ?? 0)}`)));
+      const theirs = final.format === 'order' ? entry.order.join(' ') || 'nothing' : said(entry);
+      return entryCard(entry, result
+        ? `${final.format === 'order' ? `${result.correct} right` : result.won ? 'Right' : 'Wrong'}, ${signed(result.points)}`
+        : `Said ${theirs}, staked ${rupees(entry.wager ?? 0)}`);
     }));
 }
 
 function finalDock(final) {
   const go = (label) => main(label, () => act('finalNext'));
+  if (final.step === 'pick') {
+    return [say('Which category?'), final.choices.map(({ category }, i) => (i ? minor : main)(category, () => act('finalPick', { index: i })))];
+  }
   const names = (test) => final.entries.filter(test).map((entry) => team(entry.team).name).join(', ');
   if (final.step === 'wager') {
     const missing = names((entry) => entry.wager === null);
-    return [say(missing ? `No wager yet: ${missing}. That counts as zero.` : 'Every team has a wager.', missing ? undefined : 'var(--go)'), go('Close the wagers')];
+    return [say(missing ? `No stake yet: ${missing}. That counts as zero.` : 'Every team has a stake.', missing ? undefined : 'var(--go)'), go('Close the stakes')];
   }
   if (final.step === 'order') {
     const missing = names((entry) => entry.order.length < final.items.length);
     return [say(missing ? `Still ordering: ${missing}` : 'Every team is done.', missing ? undefined : 'var(--go)'), go('Close the doors')];
   }
-  if (final.shown < final.solution.length) return [say('Shown on the TV one at a time.'), go(`Show stop ${final.shown + 1}`)];
-  const waiting = view.teams.filter((t) => !final.results.some((r) => r.team === t.id));
-  if (waiting.length) return [say('Lowest score goes first.'), go(`Show ${waiting.reduce((low, t) => (t.score < low.score ? t : low)).name}'s result`)];
-  return [say('All results are in.', 'var(--go)'), go('Show the winner')];
+  if (final.step === 'answer') {
+    const missing = names((entry) => !entry.ready);
+    return [say(missing ? `Not locked in: ${missing}` : 'Every team is locked in.', missing ? undefined : 'var(--go)'), go('Close the answers')];
+  }
+  if (final.shown < final.toShow) return final.format === 'order' ? [say('Shown on the TV one at a time.'), go(`Show stop ${final.shown + 1}`)] : [say('No more answers.'), go('Show the answer')];
+  if (!final.nextResult) return [say('All results are in.', 'var(--go)'), go('Show the winner')];
+  const who = team(final.nextResult);
+  if (final.format === 'order') return [say('Lowest score goes first.'), go(`Show ${who.name}'s result`)];
+  const entry = final.entries.find((e) => e.team === who.id);
+  return [say(`${who.name} said ${said(entry)}.`, colourOf(who)), row(
+    main('Wrong', () => act('finalJudge', { right: false }), { key: 'w', cls: 'wrong', small: signed(-entry.wager) }),
+    main('Right', () => act('finalJudge', { right: true }), { key: 'r', cls: 'right', small: signed(entry.wager) }),
+  )];
 }
 
 // ---------------------------------------------------------------- sheets

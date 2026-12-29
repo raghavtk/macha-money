@@ -45,6 +45,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: dark; }
 html, body { margin: 0; height: 100%; }
 body { font-family: var(--text); color: var(--cream); background: var(--bus-dark); -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; color: inherit; }

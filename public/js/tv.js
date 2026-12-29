@@ -84,6 +84,8 @@ function react(cue) {
     confetti(who, 150);
   } else if (cue.kind === 'board' && view.phase === 'board') {
     flashSign(1500, { rows: STRIP, enter: 'wipe', lines: [{ text: view.board.name, size: 'small' }] });
+  } else if (cue.kind === 'timeUp' && view.rapid) {
+    flashSign(1600, { rows: STRIP, enter: 'cut', lines: [{ text: 'TIME UP', size: 'small', colour: '#ff4a3d' }] });
   } else if (cue.kind === 'punchline') {
     flash = null;
     stage.classList.remove('shake');
@@ -136,6 +138,7 @@ function steadyMessage() {
     return strip([null, { text: left ? 'PICK A TICKET' : 'ALL TICKETS SOLD' }, { text: left ? `${left} LEFT` : '' }]);
   }
   if (phase === 'clue') return clue ? clueMessage(clue) : strip([null, { text: 'NO SERVICE' }, null]);
+  if (phase === 'rapid') return rapidMessage(view.rapid);
   if (phase === 'final') return finalMessage(final, year);
   return strip([null, { text: show.title }, null]);
 }
@@ -164,15 +167,38 @@ function clueMessage(clue) {
 
   const middle = { text: clue.locked.length ? 'STEAL IT' : 'BUZZ IN', colour: clue.locked.length ? '#ffffff' : undefined };
   if (!clue.timer) return say(middle, null);
-  const left = Math.max(0, (clue.timer.endsAt ?? 0) - Date.now() - clockOffset);
-  const seconds = Math.ceil(left / 1000);
-  return { ...say(middle, { text: `0:${String(seconds).padStart(2, '0')}`, colour: seconds <= 5 ? '#ff4a3d' : undefined }), enter: 'cut', bar: Math.round((left / clue.timer.total) * 60) / 60 };
+  const { cell, bar } = clock(clue.timer);
+  return { ...say(middle, cell), enter: 'cut', bar };
+}
+
+/** The time left, as text for the sign and as a bar under it. */
+function clock({ total, left, endsAt }) {
+  const rest = endsAt ? Math.max(0, endsAt - Date.now() - clockOffset) : left;
+  const seconds = Math.ceil(rest / 1000);
+  return {
+    cell: { text: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`, colour: seconds <= 5 ? '#ff4a3d' : undefined },
+    bar: Math.round((rest / total) * 60) / 60,
+  };
+}
+
+function rapidMessage({ title, next, turn }) {
+  const strip = (cells, extra) => ({ rows: STRIP, enter: 'wipe', lines: [{ size: 'small', cells }], ...extra });
+  if (!turn) {
+    if (!next) return { rows: HALF, enter: 'wipe', lines: [{ text: title }, { text: 'END OF THE LINE', size: 'small', colour: '#ffffff' }] };
+    const who = team(next);
+    return { rows: HALF, enter: 'wipe', lines: [{ text: title }, { text: `${who.name}, PICK ONE`, size: 'small', colour: hexOf(who) }] };
+  }
+  const who = team(turn.team);
+  if (turn.step === 'ready') return { rows: HALF, enter: 'wipe', lines: [{ text: who.name, colour: hexOf(who) }, { text: 'GET READY', size: 'small' }] };
+  if (turn.step === 'over') return strip([{ text: who.name, colour: hexOf(who) }, null, { text: signed(turn.points), colour: '#5be08a' }]);
+  const { cell, bar } = clock(turn.timer);
+  return strip([cell, { text: turn.timer.endsAt ? 'NON-STOP' : 'HOLD ON', colour: '#ffffff' }, { text: `${turn.right} RIGHT`, colour: hexOf(who) }], { enter: 'cut', bar });
 }
 
 // The clock is drawn here from the end time the server set.
 let lastSecond = null;
 setInterval(() => {
-  const timer = view?.clue?.timer;
+  const timer = view?.clue?.timer ?? view?.rapid?.turn?.timer;
   if (!timer?.endsAt || flash) return;
   const second = Math.ceil((timer.endsAt - Date.now() - clockOffset) / 1000);
   if (second !== lastSecond && second > 0 && second <= 5) sound.play('tick');
@@ -184,16 +210,18 @@ function finalMessage(final, year) {
   const last = final.results.at(-1);
   if (last) {
     const who = team(last.team);
-    const verdict = last.points === 0 ? 'NO WAGER' : last.won ? `RIGHT, RIGHT! +${rupees(last.points)}` : `HOLD ON! ${rupees(last.points)}`;
+    const verdict = last.points === 0 ? 'NO STAKE' : last.won ? `RIGHT, RIGHT! +${rupees(last.points)}` : `HOLD ON! ${rupees(last.points)}`;
     return { rows: HALF, enter: 'wipe', lines: [{ text: who.name, colour: hexOf(who) }, { text: verdict, size: 'small', colour: last.won ? '#5be08a' : '#ff4a3d' }] };
   }
-  if (final.step === 'wager') {
-    return { rows: HALF, enter: 'wipe', lines: [{ text: `Last bus to ${year}` }, { text: 'PLACE YOUR WAGERS', size: 'small', colour: '#ffffff' }] };
+  if (final.step === 'pick' || final.step === 'wager') {
+    return { rows: HALF, enter: 'wipe', lines: [{ text: `Last bus to ${year}` }, { text: final.step === 'pick' ? 'ALL ABOARD' : 'PLACE YOUR STAKES', size: 'small', colour: '#ffffff' }] };
   }
   const say = (middle) => ({ rows: STRIP, enter: 'wipe', lines: [{ size: 'small', cells: [null, { text: middle }, null] }] });
   if (final.step === 'order') return say('OLDEST TO NEWEST');
-  if (!final.shown.length) return say('DOORS CLOSING');
-  return say(final.shown.length === final.stops ? `NEXT STOP: ${year}` : `STOP ${final.shown.length} OF ${final.stops}`);
+  if (final.step === 'answer') return say('WRITE IT DOWN');
+  if (final.answer) return { rows: HALF, enter: 'wipe', lines: [{ text: final.answer }] };
+  if (!final.shown?.length) return say('DOORS CLOSING');
+  return say(final.shown.length === final.toShow ? `NEXT STOP: ${year}` : `STOP ${final.shown.length} OF ${final.toShow}`);
 }
 
 /** The whole wall is one LED board: fireworks made of bulbs, and a name. */
@@ -245,11 +273,12 @@ const shownScores = new Map();
 
 function drawTeams(cue) {
   const strip = $('#teams');
-  const { clue, final, phase } = view;
+  const { clue, final, phase, rapid } = view;
+  const playing = rapid?.turn?.team;
   strip.hidden = !view.ready;
   const up = phase === 'winner'
     ? view.standings.filter((s) => s.place === 1).map((s) => s.team)
-    : [clue?.revealed ? clue.winner : clue?.buzz, final?.results.at(-1)?.team].filter(Boolean);
+    : [clue?.revealed ? clue.winner : clue?.buzz, final?.results.at(-1)?.team, playing ?? rapid?.next].filter(Boolean);
   strip.classList.toggle('live', up.length > 0 && phase !== 'winner');
 
   if (strip.children.length !== view.teams.length) {
@@ -267,7 +296,7 @@ function drawTeams(cue) {
     $('.name', plate).textContent = t.name;
     const score = $('.score', plate);
     if (phase === 'lobby') score.textContent = t.phones ? `${t.phones} aboard` : 'No phones yet';
-    else if (final && ['wager', 'order'].includes(final.step) && final.ready.includes(t.id)) score.textContent = 'Locked in';
+    else if (['wager', 'order', 'answer'].includes(final?.step) && final.ready.includes(t.id)) score.textContent = 'Locked in';
     else rollScore(score, t, cue);
     fitScore(score);
   }
@@ -399,9 +428,20 @@ const SCENES = {
     },
   }),
 
+  rapid: () => {
+    const { turn } = view.rapid;
+    const part = turn?.step ?? 'pick';
+    return {
+      key: `rapid:${part}:${turn?.id}`,
+      build(el) { RAPID[part].build(el, view.rapid); },
+      update(el) { RAPID[part].update?.(el, view.rapid); },
+    };
+  },
+
   final: () => {
     const { final } = view;
-    const part = final.step !== 'reveal' ? final.step : final.results.length ? 'results' : 'stops';
+    const reveal = () => (final.results.length ? 'results' : final.format === 'order' ? 'stops' : 'answer');
+    const part = final.step === 'reveal' ? reveal() : final.step;
     return {
       key: `final:${part}`,
       build(el) { FINAL[part].build(el, final); },
@@ -487,11 +527,98 @@ const LATE = {
   },
 };
 
-// ---------------------------------------------------------------- the final
+// ---------------------------------------------------------------- rapid fire
+
+const MARKS = { right: 'M4 13l5.500 5.500L20 7', miss: 'M6 6l12 12M18 6L6 18' };
+const mark = (kind) => h('svg', { viewBox: '0 0 24 24', class: `mark-${kind}`, role: 'img', 'aria-label': kind === 'right' ? 'Right' : 'Not right' },
+  h('path', { svg: true, d: MARKS[kind], fill: 'none', stroke: 'currentColor', 'stroke-width': 3.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+const verdict = (right) => (right ? 'right' : 'miss');
+
+const RAPID = {
+  pick: {
+    build: (el, { envelopes }) => el.append(h('div', { class: 'envelopes', style: { '--n': envelopes.length } },
+      envelopes.map(({ letter, title }, i) => h('div', { class: 'envelope', style: { '--paper': paper(i) } }, h('div', { class: 'flap' }), h('div', { class: 'seal' }, letter), h('p', {}, title))))),
+    update(el, { envelopes }) {
+      el.querySelectorAll('.envelope').forEach((envelope, i) => {
+        const { title, team: id, right } = envelopes[i];
+        const who = id && team(id);
+        envelope.classList.toggle('used', Boolean(who));
+        if (who) envelope.style.setProperty('--c', colourOf(who));
+        $('p', envelope).replaceChildren(who ? who.name : title, who ? h('b', {}, `${right} right`) : '');
+      });
+    },
+  },
+  ready: {
+    build: (el, { title, seconds, turn }) => el.append(h('div', { class: 'intro' },
+      h('h2', {}, turn.title || title), h('p', {}, h('b', {}, `${seconds} seconds, ${turn.total} questions`)), h('p', {}, 'Say pass to skip. Wrong answers cost nothing.'))),
+  },
+  running: {
+    build(el, { turn }) {
+      el.classList.add('clue');
+      el.append(h('div', { class: 'ticket express', style: { '--c': colourOf(team(turn.team)) } }, h('div', { class: 'sheet paper torn' },
+        h('header', {}, h('h2', {}, turn.title), h('div', { class: 'fare' })), h('div', { class: 'ask' }),
+        h('div', { class: 'coupons' }, Array.from({ length: turn.total }, (_, i) => h('div', { class: 'coupon' }, i + 1))))));
+    },
+    update(el, { turn }) {
+      const at = turn.marks.length;
+      const ask = $('.ask', el);
+      el.querySelectorAll('.coupon').forEach((coupon, i) => {
+        const state = i < at ? verdict(turn.marks[i]) : i === at ? 'now' : '';
+        if (coupon.dataset.state === state) return;
+        coupon.dataset.state = state;
+        coupon.replaceChildren(i < at ? mark(state) : String(i + 1));
+      });
+      if (ask.dataset.now === `${at}:${turn.prompt}`) return;
+      ask.dataset.now = `${at}:${turn.prompt}`;
+      $('.sheet', el).style.setProperty('--paper', paper(at));
+      $('.fare', el).textContent = `${at + 1} of ${turn.total}`;
+      const question = box(150, turn.prompt);
+      ask.replaceChildren(question);
+      fit(question, 150);
+    },
+  },
+  over: {
+    build: (el, { turn }) => el.append(h('ol', { class: 'tally', style: { '--rows': Math.ceil(turn.total / 2) } })),
+    update(el, { turn }) {
+      const key = JSON.stringify([turn.marks, turn.heard]);
+      const list = $('.tally', el);
+      if (list.dataset.now === key) return;
+      list.classList.toggle('settled', Boolean(list.dataset.now));
+      list.dataset.now = key;
+      list.replaceChildren(...turn.heard.map(({ prompt, answer }, i) => h('li', { class: `heard paper ${verdict(turn.marks[i])}`, style: { '--n': i, '--c': colourOf(team(turn.team)) } },
+        h('div', { class: 'tick' }, mark(verdict(turn.marks[i]))), h('div', {}, h('p', {}, prompt), h('strong', {}, answer)))));
+      list.querySelectorAll('strong, p').forEach((text) => {
+        const largest = text.tagName === 'P' ? 32 : 52;
+        for (let size = largest; size > 22 && text.scrollWidth > text.clientWidth; size -= 1) text.style.fontSize = `${size}px`;
+      });
+    },
+  },
+};
+
+// ---------------------------------------------------------------- the stakes round
 
 const FINAL = {
+  pick: {
+    build: (el, final) => el.append(h('div', { class: 'intro' }, h('h2', {}, final.name),
+      h('p', {}, 'One question for every team. You see the category, you stake your points in secret, and then you answer.'))),
+  },
   wager: {
-    build: (el, final) => el.append(h('div', { class: 'intro' }, h('h2', {}, final.title), h('p', {}, final.rule))),
+    build: (el, final) => el.append(h('div', { class: 'intro' }, h('p', {}, h('b', {}, `${final.name}. The category is`)),
+      h('div', { class: 'category paper torn' }, h('h2', {}, final.category)),
+      h('p', {}, final.rule || 'Get it right and you win your stake. Get it wrong and you lose it.'))),
+    update(el) {
+      const title = $('.category h2', el);
+      for (let size = 120; size > 40 && title.scrollWidth > title.clientWidth; size -= 2) title.style.fontSize = `${size}px`;
+    },
+  },
+  answer: {
+    build(el, final) {
+      el.classList.add('clue');
+      const ticket = h('div', { class: 'ticket', style: { '--paper': 'var(--paper-3)' } }, h('div', { class: 'sheet paper torn' },
+        h('header', {}, h('h2', {}, final.category), h('p', {}, 'Type it on your phone, or write it down. Keep it secret.')), h('div', { class: 'ask' }, box(170, final.prompt))));
+      el.append(ticket);
+      fit($('.fitbox', ticket), 170);
+    },
   },
   order: {
     build(el, final) {
@@ -505,7 +632,7 @@ const FINAL = {
       el.append(h('div', { class: 'route' },
         h('div', { class: 'ends' }, h('span', {}, 'Oldest'), h('span', {}, 'Newest')),
         h('div', { class: 'road' }), bus(),
-        h('div', { class: 'stops', style: { '--n': final.stops } }, Array.from({ length: final.stops }, () => h('div', { class: 'stop unknown' }, h('div', { class: 'pin' }), h('div', { class: 'here' }, h('b', {}, '?')))))));
+        h('div', { class: 'stops', style: { '--n': final.toShow } }, Array.from({ length: final.toShow }, () => h('div', { class: 'stop unknown' }, h('div', { class: 'pin' }), h('div', { class: 'here' }, h('b', {}, '?')))))));
     },
     update(el, final, cue) {
       el.querySelectorAll('.stop').forEach((stop, i) => {
@@ -521,7 +648,7 @@ const FINAL = {
         stop.replaceChildren(h('div', { class: 'pin' }), here);
       });
       const at = final.shown.length;
-      const width = 1800 / final.stops;
+      const width = 1800 / final.toShow;
       $('.bus', el).style.transform = `translateX(${at ? (at - 0.5) * width - 110 : -210}px)`;
     },
   },
@@ -532,7 +659,7 @@ const FINAL = {
       while (list.children.length > final.results.length) list.lastChild.remove();
       for (const result of final.results.slice(list.children.length)) {
         const who = team(result.team);
-        list.append(h('div', { class: 'result', style: { '--c': colourOf(who) } }, who.name, h('em', {}, `${result.correct} of ${final.stops} right`), h('b', {}, signed(result.points))));
+        list.append(h('div', { class: 'result', style: { '--c': colourOf(who) } }, who.name, h('em', {}, final.format === 'order' ? `${result.correct} of ${final.toShow} right` : result.said ? `“${result.said}”` : 'No answer'), h('b', {}, signed(result.points))));
       }
     },
   },

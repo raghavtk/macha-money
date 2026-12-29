@@ -87,6 +87,16 @@ input { width: 100%; min-height: 48px; padding: 10px 14px 6px; border-radius: 10
 .clue .letters { font-size: 34px; font-weight: 800; }
 .shows { display: grid; gap: 8px; } .shows > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--panel); } .shows button { flex: none; }
 
+/* Rapid fire */
+.clue .quick { font-size: 32px; font-weight: 700; }
+.clock { font-size: 26px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; line-height: 1; }
+.upnext { color: var(--soft); }
+.marked { display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: left; background: var(--panel); font-weight: 500; }
+.marked strong { display: block; font-size: 21px; margin-top: 3px; }
+.tick { flex: none; padding: 8px 12px 4px; border-radius: 9px; background: #4a2633; font-size: 16px; font-weight: 700; } .tick.yes { background: var(--go); color: #04230f; } .tick.bell { background: var(--mustard); color: #1c0d02; }
+.entry .line button { min-height: 40px; padding: 8px 14px 4px; font-size: 16px; }
+.choice { border-left-color: var(--line); gap: 5px; }
+
 /* Final */
 .entries { display: grid; gap: 10px; max-width: 900px; }
 .entry { padding: 12px; border-radius: 14px; background: var(--panel); border-left: 10px solid var(--c); display: grid; gap: 10px; }
@@ -119,7 +129,7 @@ dialog .soft { color: var(--soft); font-size: 17px; overflow-wrap: anywhere; }
   .scores button { display: flex; justify-content: space-between; padding: 14px 18px 9px; } .scores small { font-size: 21px; } .scores b { font-size: 28px; }
   .dock .team { font-size: 21px; font-stretch: 85%; min-height: 84px; }
   .dock { padding: 16px; margin-top: auto; gap: 10px; } .dock .main { min-height: 92px; font-size: 28px; }
-  .clue .ask { font-size: 30px; } .answer strong { font-size: 54px; } .script { font-size: 28px; }
+  .clue .ask { font-size: 30px; } .clue .quick { font-size: 46px; line-height: 1.1; } .clock { font-size: 44px; } .answer strong { font-size: 54px; } .script { font-size: 28px; }
   .shelf h3 { font-size: 21px; } .shelf .fares button { font-size: 24px; min-height: 56px; }
 }
 @media (min-width: 940px) and (max-height: 760px) { .shelf { gap: 8px; } .shelf .fares button { min-height: 46px; } }

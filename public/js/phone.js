@@ -36,7 +36,7 @@ ledFonts().then(() => {
 
 const teamList = () => view.teams;
 const team = (teamId) => view.teams.find((t) => t.id === teamId);
-const buzzPattern = { open: [35], you: [90, 50, 90, 50, 200], yourTeam: [90], late: [25], locked: [260], won: [60, 40, 60], champion: [100, 60, 100, 60, 400] };
+const buzzPattern = { open: [35], you: [90, 50, 90, 50, 200], yourTeam: [90], late: [25], locked: [260], won: [60, 40, 60], rapidPick: [90], rapidGo: [200], champion: [100, 60, 100, 60, 400] };
 
 // ---------------------------------------------------------------- drawing
 
@@ -56,7 +56,7 @@ function draw() {
   // A screen is rebuilt only when it becomes a different one. Rebuilding under a
   // finger loses the tap, and teammates change these screens all the time.
   const parts = [state, view.round, mine?.name, mine?.colour, view.points, view.place, view.by && team(view.by).name, view.phase === 'lobby',
-    (view.items ?? (state === 'pick' ? teamList() : [])).map((item) => item.letter ?? item.id).join(), view.max];
+    (view.items ?? (state === 'pick' ? teamList() : [])).map((item) => item.letter ?? item.id).join(), view.max, view.category, view.prompt];
   const key = JSON.stringify(parts);
   const before = shown && JSON.parse(shown)[0];
   if (key !== shown) {
@@ -74,10 +74,10 @@ function sign() {
   const colour = me ? hexOf(team(me)) : undefined;
   const text = {
     pick: 'TICKETS PLEASE', wait: view.phase === 'lobby' ? 'YOU ARE ON' : 'WATCH THE TV', open: view.steal ? 'STEAL IT' : 'BUZZ IN', you: 'YOU ARE FIRST', yourTeam: 'YOUR TEAM IS IN',
-    late: 'TOO LATE', locked: 'HOLD ON!', timeUp: 'TIME UP', won: 'RIGHT, RIGHT!', wager: 'LAST BUS', order: 'LAST BUS', finalWon: 'RIGHT, RIGHT!', finalLost: 'HOLD ON!', champion: 'WINNER', runnerUp: 'LAST STOP',
+    late: 'TOO LATE', locked: 'HOLD ON!', timeUp: 'TIME UP', won: 'RIGHT, RIGHT!', wager: 'LAST BUS', order: 'LAST BUS', answer: 'LAST BUS', rapidPick: 'YOUR TURN', rapidReady: 'GET READY', rapidGo: 'NON-STOP', finalWon: 'RIGHT, RIGHT!', finalLost: 'HOLD ON!', champion: 'WINNER', runnerUp: 'LAST STOP',
   }[state];
   const alarm = ['late', 'locked', 'timeUp', 'finalLost'].includes(state);
-  led.show({ rows: 24, enter: 'wipe', lines: [{ text, colour: alarm ? '#ff4a3d' : ['open', 'won', 'finalWon', 'champion'].includes(state) ? colour : undefined }] });
+  led.show({ rows: 24, enter: 'wipe', lines: [{ text, colour: alarm ? '#ff4a3d' : ['open', 'won', 'finalWon', 'champion', 'rapidPick', 'rapidGo'].includes(state) ? colour : undefined }] });
 }
 
 const shout = (big, small) => h('div', { class: 'shout' }, h('strong', {}, big), small && h('span', {}, small));
@@ -113,8 +113,11 @@ const SCREENS = {
   late: () => shout('TOO LATE', `${team(view.by).name} got in first. If they get it wrong, you can steal.`),
   locked: () => shout('LOCKED OUT', `That cost you ${rupees(view.points)}. You are back on the next ticket.`),
   won: () => shout(signed(view.points), 'Right, right!'),
+  rapidPick: () => shout('PICK ONE', 'Choose an envelope on the TV and tell the host.'),
+  rapidReady: () => shout('READY?', 'Your whole team can answer. Say pass to skip.'),
+  rapidGo: () => shout('SHOUT!', 'Say your answers out loud. Say pass to skip.'),
   finalWon: () => shout(signed(view.points), 'You called it'),
-  finalLost: () => shout(view.points ? rupees(-view.points) : '₹0', view.points ? 'Not this time' : 'Nothing wagered, nothing lost'),
+  finalLost: () => shout(view.points ? rupees(-view.points) : '₹0', view.points ? 'Not this time' : 'Nothing staked, nothing lost'),
   champion: () => shout('YOU WON', 'Drinks are on everyone else'),
   runnerUp: () => shout(`No. ${view.place}`, 'Same bus next year?'),
 
@@ -123,19 +126,38 @@ const SCREENS = {
     const title = h('h1');
     const amount = h('div', { class: 'amount' });
     const lock = h('button', { class: 'lock', onclick: () => line.send({ type: 'ready', on: !view.ready }) });
-    const slider = h('input', { type: 'range', min: '0', max: String(view.max), step: view.max % 100 ? '1' : '100', 'aria-label': 'Your wager' });
+    const slider = h('input', { type: 'range', min: '0', max: String(view.max), step: view.max % 100 ? '1' : '100', 'aria-label': 'Your stake' });
     const show = (wager) => { slider.value = wager; amount.textContent = rupees(wager); };
     const set = (wager) => { show(wager); line.send({ type: 'wager', amount: wager }); };
     slider.addEventListener('input', () => { dragging = true; amount.textContent = rupees(snap(Number(slider.value))); });
     slider.addEventListener('change', () => { dragging = false; set(snap(Number(slider.value))); });
-    const el = h('div', { class: 'form' }, title, amount, h('p', {}, `You can go up to ${rupees(view.max)}`), slider,
+    const el = h('div', { class: 'form' }, title, amount, h('p', {}, `On ${view.category}. You can go up to ${rupees(view.max)}.`), slider,
       h('div', { class: 'row' },
         h('button', { onclick: () => set(0) }, 'Nothing'), h('button', { onclick: () => set(snap(view.max / 2)) }, 'Half'), h('button', { onclick: () => set(view.max) }, 'All in')),
       lock);
     el.update = () => {
-      title.textContent = view.ready ? 'Locked in' : 'How much are you betting?';
+      title.textContent = view.ready ? 'Locked in' : 'How much are you staking?';
       lock.textContent = view.ready ? 'Change it' : 'Lock it in';
       if (!dragging) show(view.wager);
+    };
+    return el;
+  },
+
+  answer() {
+    const title = h('h1', {}, view.prompt);
+    const note = h('p');
+    const input = h('input', { type: 'text', maxlength: '60', placeholder: 'Your answer', 'aria-label': 'Your answer', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done' });
+    const lock = h('button', { class: 'lock', onclick: () => { input.blur(); line.send({ type: 'ready', on: !view.ready }); } });
+    input.addEventListener('input', () => { line.send({ type: 'answer', text: input.value }); lock.disabled = !input.value.trim(); });
+    input.addEventListener('keydown', (event) => event.key === 'Enter' && input.blur());
+    const el = h('div', { class: 'form' }, title, input, note, lock);
+    el.update = () => {
+      // Never change the text under somebody who is typing it.
+      if (document.activeElement !== input) input.value = view.answer;
+      input.readOnly = view.ready;
+      note.textContent = view.ready ? 'Locked in. The host has it.' : 'Your whole team shares this answer.';
+      lock.textContent = view.ready ? 'Change it' : 'Lock it in';
+      lock.disabled = !view.ready && !input.value.trim();
     };
     return el;
   },
