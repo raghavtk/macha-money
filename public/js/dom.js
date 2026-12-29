@@ -48,6 +48,16 @@ export function fit(el, max, min = 28) {
 }
 const overflows = (el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
 
+/** Makes text smaller until its longest word, or its one line, fits the width it has. */
+export function shrink(el, min = 11) {
+  el.style.fontSize = '';
+  let size = parseFloat(getComputedStyle(el).fontSize);
+  while (size > min && el.scrollWidth > el.clientWidth) {
+    size -= 1;
+    el.style.fontSize = `${size}px`;
+  }
+}
+
 export function qrSvg({ size, path }, quiet = 2) {
   return h('svg', { viewBox: `${-quiet} ${-quiet} ${size + quiet * 2} ${size + quiet * 2}`, 'shape-rendering': 'crispEdges', role: 'img', 'aria-label': 'QR code' },
     h('path', { svg: true, d: path, fill: '#160c26' }));

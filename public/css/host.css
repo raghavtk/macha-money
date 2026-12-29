@@ -4,20 +4,20 @@
 :root { --night: #1a0b12; --panel: #2b141d; --line: #573040; --soft: #e6c9b6; }
 body { background: var(--night); font-size: 18px; line-height: 1.3; }
 body { display: grid; height: 100dvh; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding-bottom: env(safe-area-inset-bottom); }
-main { overflow: auto; padding: 14px 14px 20px; overscroll-behavior: contain; }
+main { --foot: 14px; overflow: auto; padding: 14px 14px var(--foot); overscroll-behavior: contain; }
 h1, h2, h3 { font-weight: 800; line-height: 1.05; }
 button { min-height: 48px; border: 0; border-radius: 12px; padding: 12px 16px 8px; background: #4a2633; font-weight: 700; line-height: 1.1; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button:active { transform: translateY(2px); }
 button:disabled { opacity: .4; cursor: default; transform: none; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 kbd { display: none; min-width: 26px; padding: 5px 6px 2px; border-radius: 6px; background: #0005; font: 700 15px/1 var(--text); text-align: center; }
-@media (hover: hover) and (pointer: fine) { kbd { display: inline-block; } }
+@media (min-width: 940px) and (hover: hover) and (pointer: fine) { kbd { display: inline-block; } }
 
 .top { display: flex; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 10px 8px; background: #0e050a; }
 .undo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; background: var(--mustard); color: #1c0d02; }
 .undo:disabled { background: #3a2028; color: var(--cream); }
-.undo .arrow { font-size: 26px; line-height: .6; margin-top: -4px; }
-.undo .what { flex: 1; min-width: 0; padding-top: 2px; font-size: 17px; line-height: 1.05; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.undo .arrow { font-size: 26px; line-height: 1; margin-block: -4px -12px; }
+.undo .what { flex: 1; min-width: 0; padding-top: 2px; font-size: 17px; line-height: 1.1; }
 .icon { flex: none; background: #2b141d; display: flex; align-items: center; gap: 8px; }
 .icon svg { width: 26px; height: 26px; margin-top: -4px; }
 @media (max-width: 939px) { #mute span { display: none; } }
@@ -29,9 +29,9 @@ kbd { display: none; min-width: 26px; padding: 5px 6px 2px; border-radius: 6px; 
 
 /* Scores */
 .scores { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; padding: 8px 10px 0; background: #0e050a; }
-.scores button { padding: 8px 6px 4px; min-height: 52px; background: var(--c); color: #1a0c12; display: grid; gap: 1px; justify-items: center; border-radius: 10px; }
-.scores small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; }
-.scores b { font-size: 21px; line-height: 1; font-stretch: 85%; }
+.scores button { padding: 8px 5px 4px; min-height: 52px; background: var(--c); color: #1a0c12; display: grid; grid-template-columns: minmax(0, 1fr); align-content: space-between; gap: 1px; justify-items: center; border-radius: 10px; }
+.scores small { width: 100%; font-size: 14px; font-weight: 700; font-stretch: 80%; line-height: 1.05; }
+.scores b { font-size: 21px; line-height: 1; font-stretch: 85%; white-space: nowrap; }
 .scores button.out { background: repeating-linear-gradient(-45deg, var(--c) 0 9px, #1a0c12 9px 12px); } .scores button.out small, .scores button.out b { background: var(--c); padding: 1px 5px 0; }
 .scores button.gone { background: none; box-shadow: inset 0 0 0 2px var(--c); color: var(--soft); }
 
@@ -44,10 +44,10 @@ kbd { display: none; min-width: 26px; padding: 5px 6px 2px; border-radius: 6px; 
 .dock .right { background: var(--go); color: #04230f; min-height: 104px; flex-direction: column; gap: 2px; }
 .dock .wrong { background: var(--stop); color: #2c0402; min-height: 104px; flex-direction: column; gap: 2px; }
 .dock .pass { background: #e9dcc6; color: #22120a; min-height: 104px; flex-direction: column; gap: 2px; }
-.dock .right small, .dock .wrong small, .dock .pass small { font-size: 18px; font-weight: 700; }
-.dock .teams { container-type: inline-size; }
-/* The longest word sets the size, so a name never breaks in the middle. */
-.dock .team { --size: 17px; min-height: 74px; background: var(--c); color: #1a0c12; font-size: min(var(--size), (100cqw / var(--n) - 15px) / (var(--letters) * .475)); font-weight: 800; font-stretch: 80%; overflow-wrap: anywhere; display: grid; place-content: center; justify-items: center; gap: 5px; padding: 10px 4px 6px; }
+.dock .right small, .dock .wrong small, .dock .pass small { font-size: 18px; font-weight: 700; white-space: nowrap; }
+.whole { white-space: nowrap; }
+.dock .team { --size: 17px; min-height: 74px; background: var(--c); color: #1a0c12; font-size: var(--size); font-weight: 800; font-stretch: 80%; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: 5px; padding: 10px 6px 6px; }
+.dock .team span { width: 100%; }
 .dock .team kbd { background: #0002; }
 .dock .minor { font-size: 17px; }
 
@@ -84,7 +84,7 @@ input { width: 100%; min-height: 48px; padding: 10px 14px 6px; border-radius: 10
 .answer strong { font-size: 38px; line-height: 1.02; font-weight: 800; font-stretch: 88%; }
 .answer.second { background: var(--paper-2); }
 /* However long the script is, the answer stays in sight, right above the buttons. */
-.answer.pinned { position: sticky; bottom: -8px; z-index: 2; box-shadow: 0 -8px 18px 2px var(--night); }
+.answer.pinned { position: sticky; bottom: calc(-1 * var(--foot)); z-index: 2; box-shadow: 0 -8px 18px 2px var(--night); }
 .script { display: grid; gap: 12px; padding: 16px 18px; border-radius: 10px; background: var(--panel); font-size: 24px; line-height: 1.25; font-weight: 500; }
 .note { padding-left: 14px; border-left: 4px solid var(--mustard); color: var(--soft); }
 .clue .letters { font-size: 34px; font-weight: 800; }
@@ -103,16 +103,23 @@ input { width: 100%; min-height: 48px; padding: 10px 14px 6px; border-radius: 10
 /* Stakes */
 .entries { display: grid; gap: 10px; max-width: 900px; }
 .entry { padding: 12px; border-radius: 14px; background: var(--panel); border-left: 10px solid var(--c); display: grid; gap: 10px; }
-.entry .line { display: flex; justify-content: space-between; gap: 10px; font-weight: 800; font-size: 20px; } .entry .line span { font-weight: 600; font-size: 17px; color: var(--soft); }
+.entry .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; font-weight: 800; font-size: 20px; } .entry .line span { flex: none; font-weight: 600; font-size: 17px; color: var(--soft); }
 .entry .tools { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px; } .entry .tools input { text-align: center; }
 .entry .tools.order { grid-template-columns: repeat(var(--n), minmax(0, 1fr)) auto; }
 .pick { position: relative; font-size: 22px; } .pick.used { background: var(--cream); color: #1c0d02; } .pick sup { position: absolute; top: 5px; right: 9px; font-size: 14px; }
-.key-list { display: grid; gap: 4px; padding: 12px 16px; border-radius: 12px; background: var(--panel); max-width: 900px; margin-bottom: 14px; } .key-list li { display: flex; gap: 12px; } .key-list b { width: 24px; } .key-list span { color: var(--soft); margin-left: auto; text-align: right; } .key-list .done { color: var(--go); }
+.key-list { display: grid; gap: 4px; padding: 12px 16px; border-radius: 12px; background: var(--panel); max-width: 900px; margin-bottom: 14px; } .key-list li { display: flex; gap: 12px; } .key-list b { flex: none; width: 24px; } .key-list span { color: var(--soft); margin-left: auto; text-align: right; } .key-list .done { color: var(--go); }
+
+a { color: var(--mustard); }
+.picker { position: relative; display: inline-block; justify-self: start; padding: 15px 22px 11px; border-radius: 12px; background: var(--mustard); color: #1c0d02; font-weight: 800; cursor: pointer; }
+.picker:focus-within { outline: 3px solid #fff; outline-offset: 2px; }
+.hush { position: absolute; inset: 0; min-height: 0; opacity: 0; cursor: pointer; }
+.picker + .note { margin-top: 12px; }
 
 /* Sheets */
 dialog { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 40px); overflow: auto; border: 0; border-radius: 20px; padding: 20px; background: var(--panel); color: var(--cream); }
 dialog::backdrop { background: #000a; }
 dialog .stack { display: grid; gap: 12px; } dialog .row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+dialog .stack > * { min-width: 0; } dialog .seg { display: flex; flex-wrap: wrap; } dialog .seg button { flex: 1; }
 dialog h2 { font-size: 25px; } dialog svg { display: block; width: min(300px, 100%); margin: 0 auto; background: #fff; border-radius: 12px; }
 dialog .big { text-align: center; font-size: 44px; font-weight: 800; line-height: 1; padding-top: 10px; }
 dialog .primary { background: var(--mustard); color: #1c0d02; } dialog .danger { background: var(--stop); color: #2c0402; }
@@ -126,23 +133,49 @@ dialog .soft { color: var(--soft); font-size: 17px; overflow-wrap: anywhere; }
   body { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 460px; }
   .top, #alerts { grid-column: 1 / -1; }
   .top { padding: 12px 20px; } .undo { flex: 0 1 520px; } #mute { margin-left: auto; }
-  main { padding: 24px 28px; }
+  main { --foot: 24px; padding: 24px 28px var(--foot); }
   #side { display: flex; flex-direction: column; background: #0e050a; overflow: auto; }
   .scores { grid-auto-flow: row; padding: 16px 16px 0; }
-  .scores button { display: flex; justify-content: space-between; padding: 14px 18px 9px; } .scores small { font-size: 21px; } .scores b { font-size: 28px; }
+  .scores button { display: flex; justify-content: space-between; padding: 14px 18px 9px; } .scores small { width: auto; font-size: 21px; font-stretch: 100%; text-align: left; } .scores b { font-size: 28px; }
   .dock .team { --size: 21px; font-stretch: 85%; min-height: 84px; }
   .dock { padding: 16px; margin-top: auto; gap: 10px; } .dock .main { min-height: 92px; font-size: 28px; }
   .clue .ask { font-size: 30px; } .clue .quick { font-size: 46px; line-height: 1.1; } .clock { font-size: 44px; } .answer strong { font-size: 54px; } .script { font-size: 28px; }
   .shelf h3 { font-size: 21px; } .shelf .fares button { font-size: 24px; min-height: 56px; }
 }
-@media (min-width: 940px) and (max-height: 760px) { .shelf { gap: 8px; } .shelf .fares button { min-height: 46px; } }
+/* A laptop with the browser's own bars showing: every button stays on screen. */
+@media (min-width: 940px) and (max-height: 760px) {
+  .shelf { gap: 8px; } .shelf .fares button { min-height: 46px; }
+  .top { padding: 8px 20px; } main { padding-top: 16px; }
+  .scores { grid: auto-flow / repeat(2, minmax(0, 1fr)); padding-top: 10px; } .scores button { display: grid; justify-items: start; align-content: center; gap: 2px; padding: 9px 14px 5px; } .scores small { width: 100%; font-size: 17px; white-space: nowrap; } .scores b { font-size: 24px; }
+  .dock { padding: 10px 16px 12px; gap: 8px; } .dock .main { min-height: 68px; font-size: 25px; } .dock .right, .dock .wrong, .dock .pass { min-height: 92px; } .dock .team { min-height: 70px; }
+}
 /* On a phone, seven categories should fit without scrolling. */
 @media (max-width: 939px) {
-  .waiting .scores { display: none; }
+  /* The question and its answer need the room more than the scores do. The TV has those anyway. */
+  body:is([data-phase=clue], [data-phase=stakes], [data-phase=rapid]) :is(.scores, .alert.mild) { display: none; }
+  .clue > .note { order: 1; } .clue .quick { font-size: 27px; line-height: 1.12; } .entries h1 { font-size: 26px; }
+  .entry .tools button { padding-inline: 9px; }
+  .top { padding-inline: 8px; } .undo { min-height: 56px; padding: 8px 12px 6px; gap: 8px; } .undo .what { font-size: 16px; font-stretch: 90%; }
+  .answer.pinned { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; padding: 9px 14px 5px; } .answer.pinned strong { font-size: 27px; }
   .dock .main { min-height: 62px; } .dock .right, .dock .wrong, .dock .pass { min-height: 104px; }
   .dock .team { min-height: 60px; }
   .script { font-size: 21px; gap: 9px; padding: 12px 14px; } .answer { padding: 11px 16px 7px; } .answer strong { font-size: 32px; } .clue { gap: 11px; }
   .where { margin-bottom: 6px; } .where h1 { font-size: 17px; color: var(--soft); } .where button { min-height: 36px; padding: 8px 12px 4px; font-size: 15px; }
   .shelf { gap: 7px; } .shelf h3 { font-size: 16px; margin-bottom: 3px; } .shelf .fares button { min-height: 45px; }
   .alert.mild { padding: 8px 12px 5px; font-size: 16px; }
+}
+/* A phone held sideways: the buttons move beside the question. */
+@media (max-width: 939px) and (orientation: landscape) and (max-height: 500px) {
+  body { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 44%); }
+  .top, #alerts { grid-column: 1 / -1; } .undo, .icon { min-height: 44px; } .icon { padding-block: 6px 3px; } .alert.mild { display: none; }
+  #side { overflow: auto; background: #0e050a; } .scores { grid: auto-flow / repeat(2, minmax(0, 1fr)); } .dock { gap: 6px; padding-block: 8px; } .dock .main { min-height: 50px; padding-block: 8px 5px; font-size: 20px; } .dock .right, .dock .wrong, .dock .pass { min-height: 76px; } .dock .team { min-height: 50px; } .dock .say { font-size: 16px; line-height: 1.15; } .dock .minor { min-height: 44px; font-size: 16px; }
+}
+@media (max-width: 520px) {
+  /* Sound is under More here, so that undo has room to say what it undoes. */
+  #mute { display: none; }
+  .teamrow { grid-template-columns: 30px minmax(0, 1fr); } .teamrow input { font-size: 18px; padding-inline: 11px; } .teamrow .count { grid-column: 2; }
+  .swatches { justify-content: space-between; gap: 4px; } .swatches button { width: 34px; height: 34px; }
+  .entry .tools input { padding-inline: 4px; font-size: 18px; } .entry .line { font-size: 18px; } .entry .line span { font-size: 15px; }
+  .shelf .fares button { font-size: min(19px, 5.2vw); }
+  .dock .row { gap: 6px; } .scores { gap: 5px; padding-inline: 8px; } .scores b { font-size: 19px; }
 }

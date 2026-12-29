@@ -4,15 +4,15 @@
    paper asks (tickets, one colour per fare) and the LED board answers
    (names, clocks, answers). Painted lettering is for things that never change. */
 
-@font-face { font-family: Anek; src: url(/fonts/anek-latin.woff2) format('woff2'); font-weight: 100 800; font-stretch: 75% 125%; font-display: block; unicode-range: U+0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2000-2044, U+20AC, U+2212; }
-@font-face { font-family: Anek; src: url(/fonts/anek-latin-ext.woff2) format('woff2'); font-weight: 100 800; font-stretch: 75% 125%; font-display: block; unicode-range: U+300-308, U+1E9E, U+20B9; }
-@font-face { font-family: Anek; src: url(/fonts/anek-kannada.woff2) format('woff2'); font-weight: 100 800; font-stretch: 75% 125%; font-display: block; unicode-range: U+964-965, U+C80-CFF; }
-@font-face { font-family: Baloo; src: url(/fonts/baloo-latin.woff2) format('woff2'); font-weight: 400 800; font-display: block; unicode-range: U+0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2000-2044, U+20AC, U+2212; }
-@font-face { font-family: Baloo; src: url(/fonts/baloo-latin-ext.woff2) format('woff2'); font-weight: 400 800; font-display: block; unicode-range: U+100-24F, U+300-309, U+20B9; }
-@font-face { font-family: Baloo; src: url(/fonts/baloo-kannada.woff2) format('woff2'); font-weight: 400 800; font-display: block; unicode-range: U+964-965, U+C80-CFF; }
+@font-face { font-family: Anek; src: url(../fonts/anek-latin.woff2) format('woff2'); font-weight: 100 800; font-stretch: 75% 125%; font-display: block; unicode-range: U+0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2000-2044, U+20AC, U+2212; }
+@font-face { font-family: Anek; src: url(../fonts/anek-latin-ext.woff2) format('woff2'); font-weight: 100 800; font-stretch: 75% 125%; font-display: block; unicode-range: U+300-308, U+1E9E, U+20B9; }
+@font-face { font-family: Anek; src: url(../fonts/anek-kannada.woff2) format('woff2'); font-weight: 100 800; font-stretch: 75% 125%; font-display: block; unicode-range: U+964-965, U+C80-CFF; }
+@font-face { font-family: Baloo; src: url(../fonts/baloo-latin.woff2) format('woff2'); font-weight: 400 800; font-display: block; unicode-range: U+0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2000-2044, U+20AC, U+2212; }
+@font-face { font-family: Baloo; src: url(../fonts/baloo-latin-ext.woff2) format('woff2'); font-weight: 400 800; font-display: block; unicode-range: U+100-24F, U+300-309, U+20B9; }
+@font-face { font-family: Baloo; src: url(../fonts/baloo-kannada.woff2) format('woff2'); font-weight: 400 800; font-display: block; unicode-range: U+964-965, U+C80-CFF; }
 /* Pixel fonts for the LED board. The wide weight range stops browsers from faking a bold. */
-@font-face { font-family: Dots20; src: url(/fonts/jersey-20.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
-@font-face { font-family: Dots25; src: url(/fonts/jersey-25.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: Dots20; src: url(../fonts/jersey-20.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: Dots25; src: url(../fonts/jersey-25.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
 
 :root {
   --bus: #a9141c;

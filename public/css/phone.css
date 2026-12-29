@@ -11,9 +11,9 @@ button { border: 0; touch-action: manipulation; -webkit-tap-highlight-color: tra
 .sign { grid-row: 1; background: #0c0706; padding: calc(6px + env(safe-area-inset-top)) 6px 6px; box-shadow: 0 3px 0 #1c1012, 0 5px 0 #ffffff24; z-index: 2; }
 .sign canvas { display: block; width: 100%; max-width: 560px; margin: 0 auto; }
 .me { grid-row: 2; display: flex; align-items: center; gap: 10px; padding: 14px 16px 6px; font-size: 20px; min-width: 0; z-index: 2; }
-.me b { font: 800 22px/1.1 var(--paint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me b { flex: 1; min-width: 0; font: 800 22px/1.05 var(--paint); }
 .me span { font-weight: 800; font-variant-numeric: tabular-nums; }
-.me button { margin-left: auto; flex: none; min-height: 40px; padding: 10px 14px 6px; border-radius: 20px; background: #0004; font-size: 15px; font-weight: 700; }
+.me button { margin-left: auto; flex: none; min-height: 40px; padding: 10px 14px 6px; border-radius: 20px; background: #0004; font-size: 15px; font-weight: 700; } .me i { font-style: normal; }
 main { grid-row: 3; position: relative; min-height: 0; overflow: auto; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); }
 
 /* Team picker */
@@ -30,7 +30,7 @@ main { grid-row: 3; position: relative; min-height: 0; overflow: auto; padding: 
 .knob small { font: 700 21px/1.1 var(--text); padding: 0 12%; }
 
 /* Nothing to do: dark, flat, quiet */
-.s-wait .knob, .s-timeUp .knob, .s-off .knob { background: #521018; color: #ffeccb8c; font-size: min(11vw, 8dvh); line-height: 1; box-shadow: inset 0 0 0 8px #0003; padding-top: 0; }
+.s-wait .knob, .s-hold .knob, .s-timeUp .knob, .s-off .knob { background: #521018; color: #ffeccb8c; font-size: min(11vw, 8dvh); line-height: 1; box-shadow: inset 0 0 0 8px #0003; padding-top: 0; }
 
 /* Live: the room lights up in your team's colour */
 .s-open { background: var(--c); }
@@ -82,6 +82,27 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 48px;
 input[type=range]::-moz-range-thumb { width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--c); }
 
 @keyframes flash { 0%, 60% { background: #fff; } 30% { background: var(--c); } }
-@media (max-height: 640px) { .form { gap: 9px; } .form .lock { min-height: 60px; } .pick button { min-height: 72px; } }
-@media (orientation: landscape) and (max-height: 500px) { .knob { width: 62dvh; } .shout strong { font-size: 24dvh !important; } }
+/* A small phone, or a browser with its bars showing: the last button still has to be on the screen. */
+@media (max-height: 640px) {
+  main { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .form { gap: 7px; } .form h1 { font-size: 21px; } .amount { font-size: min(22vw, 13dvh); padding-top: 8px; } .form p { margin-top: -2px; font-size: 15px; line-height: 1.15; text-wrap: balance; }
+  .form button { min-height: 50px; } .form .lock { min-height: 56px; font-size: 24px; box-shadow: 0 4px 0 #0006; } input[type=range] { height: 48px; }
+  .pick { gap: 10px; } .pick h1 { font-size: 28px; } .pick button { min-height: 60px; font-size: 25px; } .pick p { font-size: 15px; }
+}
+@media (max-height: 600px) { .s-locked .shout { inset: 4px 14px 14px; } }
+@media (max-width: 400px) { .me { gap: 8px; } .me button { padding-inline: 12px; } .me button i { display: none; } }
+/* Held sideways there is no height to spare, so the sign goes and the button becomes a wide one. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .sign { display: none; }
+  .me { padding: calc(8px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 2px max(16px, env(safe-area-inset-left)); }
+  .knob { width: min(78vw, 600px); height: calc(100% - 86px); min-height: 0; aspect-ratio: auto; border-radius: 44px; font-size: 28dvh; }
+  .s-wait .knob, .s-hold .knob, .s-timeUp .knob, .s-off .knob { font-size: 12dvh; }
+  .press { grid-template-rows: minmax(0, 1fr); }
+  .shout { gap: 6px; } .shout strong { font-size: 25dvh !important; } .shout span { font-size: 21px; }
+  .s-locked .shout { inset: 4px 14px 10px; }
+  .form { max-width: none; grid-template-columns: 1fr 1fr; gap: 6px 24px; align-items: center; }
+  .form h1 { font-size: 22px; } .form p { grid-column: 1; margin: 0; font-size: 15px; } .form h1, .form .amount { grid-column: 1; } .form .amount { font-size: 22dvh; padding-top: 6px; }
+  .form input { grid-area: 1 / 2; } .form .row { grid-area: 2 / 2; } .form .lock { grid-area: 3 / 2; min-height: 54px; font-size: 22px; } .form button { min-height: 50px; }
+  .pick { max-width: none; gap: 10px; grid-template-columns: 1fr 1fr; } .pick h1, .pick p { grid-column: 1 / -1; } .pick h1 { font-size: 26px; padding-top: 4px; } .pick button { min-height: 62px; font-size: 22px; padding: 10px 16px 6px; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }
