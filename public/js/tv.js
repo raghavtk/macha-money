@@ -386,8 +386,9 @@ const SCENES = {
       const right = view.join.qr
         ? h('div', { class: 'pass paper torn', style: { '--paper': 'var(--paper-3)' } },
           h('h2', {}, 'Scan for your buzzer'), qrSvg(view.join.qr), h('p', {}, view.join.url.replace('http://', '')))
-        : h('div', { class: 'pass paper torn' }, h('h2', {}, view.buzzers ? 'No Wi-Fi found' : 'Know it? Be first'), h('p', { style: { 'white-space': 'normal' } }, 'The host marks who was first.'));
-      el.append(left, right);
+        : view.buzzers && h('div', { class: 'pass paper torn' }, h('h2', {}, 'No Wi-Fi found'), h('p', { style: { 'white-space': 'normal' } }, 'The host marks who was first.'));
+      el.classList.toggle('alone', !right);
+      el.append(...[left, right].filter(Boolean));
       const longest = Math.max(...words.map((word) => word.length), words.length * 2.4);
       title.style.fontSize = `${Math.min(340, Math.floor(1760 / longest))}px`;
     },

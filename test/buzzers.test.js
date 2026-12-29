@@ -39,6 +39,7 @@ test('with the buzzers off, phones do nothing and the host runs the game alone',
   for (const phone of Object.values(phones)) await phone.until((view) => view.state === 'off');
   await tv.until((view) => !view.buzzers);
   assert.equal(tv.view.join.qr, null, 'there is nothing to scan');
+  assert.equal(phones[1].view.me, null, 'the phone page no longer belongs to a team');
 
   phones[1].send({ type: 'buzz', round });
   await phones[1].until((_, { refusals }) => refusals.length === 1);

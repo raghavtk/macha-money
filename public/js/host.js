@@ -236,7 +236,7 @@ function teamRow(t) {
   input.addEventListener('input', () => act('team', { team: t.id, name: input.value }));
   input.addEventListener('keydown', (event) => event.key === 'Enter' && input.blur());
   return h('div', { class: 'teamrow', style: teamStyle(t) },
-    h('div', { class: 'n' }, t.id), input, h('div', { class: 'count' }, t.phones === 1 ? '1 phone' : `${t.phones} phones`),
+    h('div', { class: 'n' }, t.id), input, h('div', { class: 'count' }, view.buzzers && (t.phones === 1 ? '1 phone' : `${t.phones} phones`)),
     h('div', { class: 'swatches' }, COLOURS.map((colour) => h('button', {
       style: { '--c': `var(--${colour})` }, 'aria-label': `${colour}`, 'aria-pressed': String(colour === t.colour), onclick: () => act('team', { team: t.id, colour }),
     }))));
@@ -245,7 +245,7 @@ function teamRow(t) {
 /** Turns every phone in the room on or off. Off, the host presses the team that was first. */
 const buzzerSwitch = () => [
   h('div', { class: 'seg' }, [true, false].map((on) => h('button', { 'aria-pressed': String(view.buzzers === on), onclick: () => act('buzzers', { on }) }, on ? 'On' : 'Off'))),
-  !view.buzzers && h('p', { class: 'note' }, 'Phones do nothing and the TV hides the code. Press 1 to 4 for the team that was first, and type stakes and answers here.'),
+  !view.buzzers && h('p', { class: 'note' }, 'Buzzers are gone from every screen, and the TV only shows the questions. Use BuzzIn or raised hands, then press 1 to 4 for the team that was first.'),
 ];
 
 function addressPicker() {

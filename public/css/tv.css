@@ -54,7 +54,7 @@ body.idle { cursor: none; }
 }
 /* Out of the game: an empty seat, so the teams still playing stand out */
 .plate.gone { background: #2b1219; color: #ffeccb8c; box-shadow: inset 0 0 0 4px #ffeccb30; } .plate.gone .number { background: none; box-shadow: inset 0 0 0 4px var(--c); }
-.stage[data-scene='board'] .teams { right: 332px; }
+.stage[data-scene='board']:has(.join-corner) .teams { right: 332px; }
 .stage[data-scene='board'] .sign { box-shadow: 0 6px 0 #1c1012, 0 9px 0 #ffffff24, 0 12px 14px #0006; }
 .join-corner { position: absolute; right: 40px; bottom: 26px; z-index: 6; width: 270px; height: 128px; padding: 5px; border-radius: 14px; background: #fff; display: grid; grid-template-columns: 118px 1fr; align-items: center; gap: 10px; color: var(--ink); box-shadow: 0 7px 0 #0006; }
 .join-corner svg { display: block; width: 118px; height: 118px; }
@@ -64,7 +64,7 @@ body.idle { cursor: none; }
 .body > .scene { position: absolute; inset: 0; }
 
 /* Lobby */
-.lobby { display: grid; grid-template-columns: 1fr 600px; padding: 172px 70px 220px 76px; gap: 60px; }
+.lobby { display: grid; grid-template-columns: 1fr 600px; padding: 172px 70px 220px 76px; gap: 60px; } .lobby.alone { grid-template-columns: 1fr; text-align: center; }
 .painted { font: 800 268px/.74 var(--paint); letter-spacing: -.045em; color: var(--cream); align-self: center; text-shadow: 3px 3px 0 var(--mustard), 6px 6px 0 var(--mustard), 9px 9px 0 var(--mustard), 12px 12px 0 var(--bus-dark), 15px 15px 0 var(--bus-dark), 18px 18px 0 var(--bus-dark), 21px 21px 0 var(--bus-dark); }
 .painted span { display: block; }
 .lobby .when { font: 600 36px/1.2 var(--text); margin-top: 66px; letter-spacing: 0; color: var(--cream); }

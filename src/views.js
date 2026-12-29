@@ -206,7 +206,7 @@ export function phoneView(session, client) {
   const teams = publicTeams(session);
   const me = game.teams.some((team) => team.id === client.team) ? client.team : null;
   const view = { role: 'phone', ...common(session), teams, me, state: 'wait' };
-  if (!session.buzzers) return { ...view, state: 'off' };
+  if (!session.buzzers) return { ...view, me: null, state: 'off' };
   if (!me) return { ...view, state: 'pick' };
 
   if (game.phase !== 'winner' && teams.find(({ id }) => id === me).out) return { ...view, state: 'out' };

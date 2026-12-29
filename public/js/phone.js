@@ -99,7 +99,7 @@ const SCREENS = {
 
   wait: () => quiet(view.phase === 'lobby' ? 'You are in' : 'Eyes on the TV', view.phase === 'lobby' ? 'This turns into your buzzer when a ticket opens.' : null),
   timeUp: () => quiet('Time up'),
-  off: () => quiet('Buzzers are off', 'Watch the TV. The host marks who was first.'),
+  off: () => quiet('Watch the TV', 'This game is played without this page.'),
   out: () => shout('YOU’RE OUT', 'This is your stop. Heckle the others.'),
 
   open() {

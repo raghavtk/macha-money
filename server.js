@@ -10,7 +10,7 @@ try {
 
   TV      ${tv}
   Host    ${host}
-  Phones  ${phones ?? 'No Wi-Fi found. You can still play with keys 1 to 4 on the host screen.'}
+  Phones  ${app.session.buzzers ? phones ?? 'No Wi-Fi found. You can still play with keys 1 to 4 on the host screen.' : 'Off. You can turn them on from the host screen.'}
 
   Leave this window open. Ctrl+C stops the game, and starting it again picks up where you were.
 `);
