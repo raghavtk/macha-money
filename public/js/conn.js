@@ -1,9 +1,20 @@
-// The line to the server. It redials by itself, so a phone that slept or a
-// server that restarted needs no help from a person.
+// The line to the game. With a server it redials by itself, so a phone that slept or a
+// server that restarted needs no help from a person. Without one, the host's tab is the game.
+
+import { SERVER } from './mode.js';
+import { followHere } from './solo.js';
 
 const SILENCE = 8000;
 
-export function connect({ hello, onView, onRefused = () => {}, onDenied = () => {}, onLine = () => {} }) {
+export function connect(options) {
+  if (SERVER) return dialServer(options);
+  if (options.hello().role !== 'host') return followHere(options);
+  let line = null;
+  import('./solo-host.js').then(({ runHere }) => { line = runHere(options); });
+  return { send: (message) => Boolean(line?.send(message)) };
+}
+
+function dialServer({ hello, onView, onRefused = () => {}, onDenied = () => {}, onLine = () => {} }) {
   let socket;
   let heard = 0;
   let wait = 250;

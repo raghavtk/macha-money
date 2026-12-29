@@ -1,6 +1,16 @@
 # Macha Money
 
-A live party quiz for 3 or 4 teams, run from one Windows laptop. The TV shows the game, the host screen shows the answers and controls, and each player's phone is a buzzer. The buzzers can be turned off. Nothing needs the internet once it is installed.
+A live party quiz for 3 or 4 teams, run from one Windows laptop. The TV shows the game, the host screen shows the answers and controls, and each player's phone is a buzzer.
+
+There are two ways to run it:
+
+| | On the laptop | On a website |
+| --- | --- | --- |
+| Phone buzzers | Yes, and you can turn them off | No. Use BuzzIn or raised hands |
+| Internet | Not needed once installed | Needed to open or refresh the pages |
+| Install | Node.js and one command | Nothing |
+
+The next section is for the laptop. For the other one, see [Put it on a website](#put-it-on-a-website).
 
 ## Start the game
 
@@ -43,31 +53,45 @@ To host from your own phone, open **More** on the host screen and scan the code 
 
 On the host's start screen, set **Phone buzzers** to **Off**. During a game, the same switch is under **More**. It removes the buzzers from every screen at once: the TV hides the code and only shows the questions, and the phone page says to watch the TV. You can turn them back on at any time.
 
-Use another buzzer, such as a [BuzzIn.live](https://buzzin.live) room, or raised hands. Then press the number of the team that was first, so the game can keep score.
+Use another buzzer, such as a [BuzzIn.live](https://buzzin.live) room, or raised hands. Then press the number of the team that was first, so the game can keep score. In a stakes round, teams write their stake on paper, and you type it on the host screen.
+
+## Put it on a website
+
+The `public` folder is a complete website that needs no server, so GitHub Pages, Cloudflare Pages and Vercel can all host it. Publish that folder as it is, with no build step. The phone buzzers need the laptop server, so this version does not have them.
+
+1. Open the website on the laptop, then open **Host screen** and **TV screen** in the same browser. The host's tab runs the game, and the TV's tab follows it.
+2. On the host screen, choose your `content` folder. The questions stay in that browser and are never uploaded, so the website never holds an answer.
+3. Drag the TV window to the TV and click it once.
+
+Refreshing either page brings the game back. Do not use a private window or clear the browser's data during a game, because that is where the game is saved.
+
+## Keys on the host screen
 
 | Key | What it does |
 | --- | --- |
+| `Space` | The big yellow button, such as **Open the buzzers** or **Back to the board** |
 | `1` to `4` | That team buzzed first |
 | `R` / `W` | Right / Wrong |
+| `A` | Reveal the answer |
 | `P` | Pass, in Rapid Fire |
-| `Space` | The big yellow button |
-| `U` | Undo |
+| `U` or `Ctrl`+`Z` | Undo |
 | `M` | Sound on or off |
 | `A` to `D` | Open an envelope in Rapid Fire |
 | `A` to `E` | Enter the order a team says, in a stakes round |
 
-In a stakes round, teams write their stake on paper, and you type it on the host screen.
+The keys work while the host window is the one you last clicked.
 
 ## How a game runs
 
 The order comes from `rounds` in `content/show.json`. As planned: board 1, stakes, board 2, last stakes, and Rapid Fire as the finale.
 
-- **Boards:** the first team to buzz answers. Right adds the points. Wrong takes them away, locks that team out of the clue and opens it for a steal.
+- **Buzzers:** they are locked when a question goes up. The host reads it out, then opens them for everyone at once. A question's clock also starts then. For a question that is read out as a story, open them first, so teams can buzz while you read.
+- **Boards:** the first team to buzz answers. Right adds the points. Wrong takes them away, locks that team out of the clue and opens it for a steal straight away.
 - **Stakes:** every team sees the category and stakes points in secret. Then the question goes up, and the first team to buzz answers for its own stake. Right wins the stake. Wrong loses it, locks that team out and lets the others steal for theirs. A team that never buzzes keeps its points. A team can stake up to its whole score, or up to `minimumMaxStake` if its score is lower than that.
 - **Knock-out:** after a stakes round with `knockOut` on, the host sends the team in last place out of the game. If teams tie for last, the host chooses. The host can also keep everyone in. Two teams always reach the finale, so with three teams nobody goes out after the second stakes round.
 - **Rapid Fire:** the team with the lowest score picks an envelope first. Each team gets one timed run. Passes and wrong answers cost nothing.
 
-Every host action can be undone, one step at a time. To correct a score, click the team's score on the host screen.
+Every host action can be undone, one step at a time, up to 80 steps back. The undo button says what it will undo. To correct a score, click the team's score on the host screen.
 
 ## Change the questions
 

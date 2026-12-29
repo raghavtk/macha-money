@@ -1,0 +1,12 @@
+/* The front door of the hosted site: which screen is this going to be? */
+body { background: linear-gradient(var(--bus) 0 62%, var(--cream) 62% calc(62% + 10px), var(--bus-deep) calc(62% + 10px)); background-attachment: fixed; }
+main { min-height: 100%; max-width: 980px; margin: 0 auto; padding: 40px 24px; display: grid; align-content: center; gap: 36px; }
+h1 { font: 800 min(24vw, 190px)/.76 var(--paint); letter-spacing: -.045em; text-shadow: 3px 3px 0 var(--mustard), 6px 6px 0 var(--mustard), 9px 9px 0 var(--bus-dark), 12px 12px 0 var(--bus-dark); }
+h1 span { display: block; }
+nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 20px; }
+a { display: grid; gap: 6px; padding: 26px 26px 20px; border-radius: 14px; background: var(--paper-3); color: var(--ink); font-size: 20px; line-height: 1.25; text-decoration: none; box-shadow: 0 7px 0 #0006; }
+a + a { background: var(--paper-4); }
+a:hover { transform: translateY(-3px); }
+a:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+a b { font: 800 36px/1 var(--text); }
+p { font-size: 20px; }
