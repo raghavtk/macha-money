@@ -23,7 +23,9 @@ let line;
 
 const resize = () => {
   const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
-  stage.style.transform = `scale(${scale})`;
+  const left = (innerWidth - 1920 * scale) / 2;
+  const top = (innerHeight - 1080 * scale) / 2;
+  stage.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
 };
 addEventListener('resize', resize);
 resize();

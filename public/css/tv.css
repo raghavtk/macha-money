@@ -1,11 +1,11 @@
 /* The TV is drawn on a fixed 1920 x 1080 stage and scaled to fit the screen. */
 
 html, body { overflow: hidden; }
-body { display: grid; place-items: center; }
 body.idle { cursor: none; }
 
 .stage {
-  position: relative; width: 1920px; height: 1080px; flex: none; overflow: hidden;
+  /* Always drawn at 1920x1080. tv.js scales it and centres it in the window. */
+  position: absolute; left: 0; top: 0; transform-origin: 0 0; width: 1920px; height: 1080px; overflow: hidden;
   background:
     radial-gradient(1500px 700px at 50% 46%, #c62029 0, transparent 70%),
     linear-gradient(#8f1019, var(--bus) 30%, #8a0e17);
@@ -110,7 +110,7 @@ body.idle { cursor: none; }
 .fitbox { width: 100%; height: 100%; min-height: 0; display: flex; align-items: center; overflow: hidden; }
 
 .letters { grid-template-columns: auto 1fr; gap: 56px; }
-.letters .route { display: grid; place-items: center; min-width: 380px; height: 340px; padding: 62px 34px 0; border-radius: 20px; background: var(--ink); color: var(--paper); font: 800 300px/1 var(--text); letter-spacing: -.01em; }
+.letters .route { display: grid; place-items: center; min-width: 380px; height: 340px; padding: 56px 34px 0; border-radius: 20px; background: var(--ink); color: var(--paper); font: 800 300px/.78 var(--text); letter-spacing: -.01em; }
 
 .clue .halves { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 44px; transition: gap .24s cubic-bezier(.5, 0, .2, 1.4); }
 .halves .paper { padding: 36px 56px 34px; display: grid; grid-template-rows: auto 1fr; min-width: 0; transition: transform .24s cubic-bezier(.5, 0, .2, 1.4); }
