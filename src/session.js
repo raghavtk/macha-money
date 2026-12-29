@@ -64,9 +64,10 @@ export class Session {
       case 'address': this.address = String(message.ip ?? ''); break;
       case 'teamCount': this.setTeamCount(message.count); break;
       case 'team': this.editTeam(message); break;
-      case 'wager': this.setWager(message.team, message.amount); break;
-      case 'order': this.setOrder(message.team, message.letters); break;
-      case 'answer': this.setAnswer(message.team, message.text); break;
+      // What the host enters for a team is final, so it counts as locked in.
+      case 'wager': this.setWager(message.team, message); this.setReady(message.team, true); break;
+      case 'order': this.setOrder(message.team, message); this.setReady(message.team, this.finished(message.team)); break;
+      case 'answer': this.setAnswer(message.team, message.text); this.setReady(message.team, this.finished(message.team)); break;
       case 'ready': this.setReady(message.team, message.on); break;
       // These say exactly what they change, so they are safe on a slightly old screen.
       case 'score':
@@ -178,8 +179,8 @@ export class Session {
         if (!client.team) throw new Refusal('Pick a team first.');
         if (typeof message.round !== 'number') throw new Refusal('The buzzers are closed.');
         return this.act({ type: 'buzz', team: client.team, client: client.id, round: message.round });
-      case 'wager': this.setWager(client.team, message.amount); break;
-      case 'order': this.setOrder(client.team, message.letters); break;
+      case 'wager': this.setWager(client.team, message); break;
+      case 'order': this.setOrder(client.team, message); break;
       case 'answer': this.setAnswer(client.team, message.text); break;
       case 'ready': this.setReady(client.team, message.on); break;
       default: throw new Refusal('Unknown request.');
@@ -189,16 +190,27 @@ export class Session {
 
   // -------------------------------------------------------------- the stakes round
 
-  setWager(team, amount) {
+  // Several fingers can be on one team's entry at once, and a tap can be faster
+  // than the screen it was made on. So a tap says only what it changes (`by`, or
+  // one `letter`), and never sends back a whole entry that may be out of date.
+
+  setWager(team, { amount, by }) {
     this.inStep('wager', team);
+    if (by !== undefined) amount = (this.drafts.wagers[team] ?? 0) + by;
     if (!Number.isFinite(amount)) throw new Refusal('A stake should be a number.');
     const wager = Math.min(Math.max(0, Math.round(amount)), maxWager(this.game, this.content, team));
     this.drafts = { ...this.drafts, wagers: { ...this.drafts.wagers, [team]: wager }, ready: { ...this.drafts.ready, [team]: false } };
   }
 
-  setOrder(team, letters) {
+  setOrder(team, { letters, letter, on }) {
     this.inStep('order', team);
-    const order = Array.isArray(letters) ? fromLetters(this.game.final, letters) : [];
+    let order = Array.isArray(letters) ? fromLetters(this.game.final, letters) : [];
+    if (letter !== undefined) {
+      const [item] = fromLetters(this.game.final, [letter]);
+      const before = this.drafts.orders[team] ?? [];
+      if (before.includes(item) === Boolean(on)) return;
+      order = on ? [...before, item] : before.filter((other) => other !== item);
+    }
     const valid = order.every((item) => item !== undefined) && new Set(order).size === order.length;
     if (!valid) throw new Refusal('That order does not make sense.');
     this.drafts = { ...this.drafts, orders: { ...this.drafts.orders, [team]: order }, ready: { ...this.drafts.ready, [team]: false } };
@@ -214,6 +226,12 @@ export class Session {
     teamOf(this.game, team);
     if (!['wager', 'order', 'answer'].includes(this.game.final?.step)) throw new Refusal('There is nothing to lock in.');
     this.drafts = { ...this.drafts, ready: { ...this.drafts.ready, [team]: Boolean(on) } };
+  }
+
+  finished(team) {
+    const { step, shuffle } = this.game.final;
+    if (step === 'order') return this.drafts.orders[team]?.length === shuffle.length;
+    return Boolean(this.drafts.answers[team]?.trim());
   }
 
   inStep(step, team) {

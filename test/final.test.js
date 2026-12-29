@@ -46,6 +46,48 @@ test('three in the right place wins the wager and two loses it', async (t) => {
   await phones[2].until((view) => view.state === 'runnerUp');
 });
 
+test('no tap is lost when a team taps faster than its screens update', async (t) => {
+  const { world, host, phones } = await startedGame(t);
+  await host.act('score', { team: '1', points: 1000 });
+  await host.act('round', { to: 'last' });
+  for (let i = 0; i < 3; i += 1) host.send({ type: 'wager', team: '1', by: 100 });
+  await host.until((view) => view.final.entries[0].wager === 300);
+  await host.act('finalNext');
+
+  const mate = await world.connect('phone', { team: '1' });
+  await phones[1].until((view) => view.state === 'order');
+  await mate.until((view) => view.state === 'order');
+  const [a, b, c, d, e] = letters(host.view, ['Ant', 'Bee', 'Cat', 'Dog', 'Eel']);
+  // Nobody waits for a reply, and one of the taps is an accidental double tap.
+  for (const letter of [a, b, b, c, d]) phones[1].send({ type: 'order', letter, on: true });
+  await phones[1].until((view) => view.order.length === 4);
+  mate.send({ type: 'order', letter: e, on: true });
+  await host.until((view) => view.final.entries[0].order.length === 5);
+  assert.deepEqual(host.view.final.entries[0].order, [a, b, c, d, e]);
+
+  mate.send({ type: 'order', letter: c, on: false });
+  await phones[1].until((view) => !view.order.includes(c));
+  assert.deepEqual(phones[1].view.order, [a, b, d, e], 'taking one out keeps the rest in order');
+});
+
+test('what the host enters for a team without a phone counts as locked in', async (t) => {
+  const { host, tv } = await startedGame(t);
+  await host.act('score', { team: '2', points: 500 });
+  await host.act('round', { to: 'last' });
+  host.send({ type: 'wager', team: '2', amount: 300 });
+  await tv.until((view) => view.final?.ready.includes('2'));
+  await host.act('finalNext');
+  await tv.until((view) => view.final.step === 'order');
+  assert.deepEqual(tv.view.final.ready, [], 'the next step starts with nobody locked in');
+
+  const all = letters(host.view, ['Ant', 'Bee', 'Cat', 'Dog', 'Eel']);
+  for (const letter of all.slice(0, 4)) host.send({ type: 'order', team: '2', letter, on: true });
+  await host.until((view) => view.final.entries[1].order.length === 4);
+  assert.equal(host.view.final.entries[1].ready, false, 'half an order is not locked in');
+  host.send({ type: 'order', team: '2', letter: all[4], on: true });
+  await tv.until((view) => view.final?.ready.includes('2'));
+});
+
 test('a team in debt can still wager, and teams that say nothing risk nothing', async (t) => {
   const { host } = await startedGame(t);
   await host.act('score', { team: '1', points: -300 });

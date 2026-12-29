@@ -166,13 +166,20 @@ const SCREENS = {
     const { items } = view;
     const title = h('h1');
     const lock = h('button', { class: 'lock', onclick: () => line.send({ type: 'ready', on: !view.ready }) });
+    // Shown at once, without waiting for the server. Its next view settles it.
+    const change = (message, order) => {
+      if (!line.send({ type: 'order', ...message })) return;
+      view = { ...view, order, ready: false };
+      draw();
+    };
     const tap = (letter) => {
       const { order } = view;
-      line.send({ type: 'order', letters: order.includes(letter) ? order.filter((l) => l !== letter) : [...order, letter] });
+      const on = !order.includes(letter);
+      change({ letter, on }, on ? [...order, letter] : order.filter((l) => l !== letter));
     };
     const stops = items.map(({ letter, name }) => h('button', { onclick: () => tap(letter) }, h('i'), name));
     const el = h('div', { class: 'form' }, title, h('div', { class: 'stops' }, stops),
-      h('div', { class: 'row', style: { 'grid-template-columns': '1fr 2fr' } }, h('button', { onclick: () => line.send({ type: 'order', letters: [] }) }, 'Start over'), lock));
+      h('div', { class: 'row', style: { 'grid-template-columns': '1fr 2fr' } }, h('button', { onclick: () => change({ letters: [] }, []) }, 'Start over'), lock));
     el.update = () => {
       const { order, ready } = view;
       const full = order.length === items.length;

@@ -412,17 +412,18 @@ function finalNotes(final) {
       final.entries.map((entry) => {
         const { name } = team(entry.team);
         const set = (amount) => act('wager', { team: entry.team, amount });
+        const add = (by) => act('wager', { team: entry.team, by });
         const input = typed(entry.wager === null ? '' : String(entry.wager), `Stake for ${name}`, 'No stake', (text) => text.trim() && set(Number(text.replace(/[^\d]/g, ''))), { inputmode: 'numeric' });
         return entryCard(entry, `Up to ${rupees(entry.max)}`,
-          h('div', { class: 'tools' }, h('button', { onclick: () => set((entry.wager ?? 0) - 100), 'aria-label': `${name}, 100 less` }, '−100'), input,
-            h('button', { onclick: () => set((entry.wager ?? 0) + 100), 'aria-label': `${name}, 100 more` }, '+100'), h('button', { onclick: () => set(entry.max) }, 'All in')));
+          h('div', { class: 'tools' }, h('button', { onclick: () => add(-100), 'aria-label': `${name}, 100 less` }, '−100'), input,
+            h('button', { onclick: () => add(100), 'aria-label': `${name}, 100 more` }, '+100'), h('button', { onclick: () => set(entry.max) }, 'All in')));
       }));
   }
 
   if (final.step === 'order') {
     return h('div', { class: 'entries' }, h('h1', {}, 'Oldest to newest'), question,
       final.entries.map((entry) => {
-        const pick = (letter) => act('order', { team: entry.team, letters: entry.order.includes(letter) ? entry.order.filter((l) => l !== letter) : [...entry.order, letter] });
+        const pick = (letter) => act('order', { team: entry.team, letter, on: !entry.order.includes(letter) });
         return entryCard(entry, entry.order.length === final.items.length ? 'All in order' : `${entry.order.length} of ${final.items.length}`,
           h('div', { class: 'tools order', style: { '--n': final.items.length } },
             final.items.map(({ letter }) => h('button', { class: `pick ${entry.order.includes(letter) ? 'used' : ''}`, onclick: () => pick(letter) }, letter, entry.order.includes(letter) && h('sup', {}, entry.order.indexOf(letter) + 1))),
