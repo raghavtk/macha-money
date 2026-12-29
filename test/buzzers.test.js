@@ -30,6 +30,33 @@ test('twelve phones press at once: one team gets in, and every screen agrees whi
   assert.ok(winners.size > 1, 'no team wins every race');
 });
 
+test('buzzers stay locked while the host reads, then open for everyone', async (t) => {
+  const { host, tv, phones } = await startedGame(t);
+  await host.act('open', { category: 'plain', points: 100 });
+  for (const phone of Object.values(phones)) await phone.until((view) => view.state === 'hold');
+  await tv.until((view) => view.clue?.prompt && !view.clue.live);
+
+  phones[1].send({ type: 'buzz', round: phones[1].view.round ?? host.view.clue.round ?? 0 });
+  await phones[1].until((_, { refusals }) => refusals.length === 1);
+  assert.equal(host.view.clue.buzz, null);
+
+  await host.act('openBuzzers');
+  await Promise.all(Object.values(phones).map((phone) => phone.until((view) => view.state === 'open')));
+  phones[3].send({ type: 'buzz', round: phones[3].view.round });
+  await host.until((view) => view.clue.buzz === '3');
+  await host.act('wrong');
+  await phones[1].until((view) => view.state === 'open' && view.steal, 'a steal needs no second go-ahead');
+});
+
+test('a timed question gives nobody its clock until the host has read it', async (t) => {
+  const { host, tv } = await startedGame(t);
+  await host.act('round', { to: 'two' });
+  await host.act('open', { category: 'timed', points: 100 });
+  assert.equal(host.view.clue.timer.endsAt ?? null, null);
+  await host.act('openBuzzers');
+  await tv.until((view) => view.clue.timer?.endsAt > 0);
+});
+
 test('with the buzzers off, phones do nothing and the host runs the game alone', async (t) => {
   const { host, tv, phones } = await startedGame(t);
   assert.ok(tv.view.buzzers);

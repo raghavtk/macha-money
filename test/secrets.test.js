@@ -60,6 +60,7 @@ test('the stakes round keeps dates and the right order off the TV and phones, an
   phones[1].send({ type: 'wager', amount: 137 });
   await phones[1].until((view) => view.wager === 137);
   await host.act('stakesNext');
+  await host.act('openBuzzers');
   await phones[1].until((view) => view.state === 'open');
   await tv.until((view) => view.stakes.step === 'question');
 

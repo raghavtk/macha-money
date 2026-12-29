@@ -2,8 +2,12 @@
 // shows the answer as loudly as it can.
 
 import { connect } from './conn.js';
-import { $, colourOf, h, hexOf, keep, rupees, signed } from './dom.js';
+import { $, colourOf, h, hexOf, keep, rupees, shrink, signed } from './dom.js';
 import { Led, ledFonts } from './led.js';
+import { SERVER } from './mode.js';
+
+// Without a server there is nothing to buzz.
+if (!SERVER) location.replace('index.html');
 
 // The tab remembers its own team, and the phone remembers the last one, so a
 // refresh or a second scan of the code goes straight back to the button.
@@ -51,6 +55,7 @@ function draw() {
   if (mine) {
     $('#who').textContent = mine.name;
     $('#score').textContent = view.phase === 'lobby' ? '' : rupees(mine.score);
+    shrink($('#who'));
   }
 
   // A screen is rebuilt only when it becomes a different one. Rebuilding under a
@@ -73,7 +78,7 @@ function sign() {
   const { state, me } = view;
   const colour = me ? hexOf(team(me)) : undefined;
   const text = {
-    pick: 'TICKETS PLEASE', wait: view.phase === 'lobby' ? 'YOU ARE ON' : 'WATCH THE TV', open: view.steal ? 'STEAL IT' : 'BUZZ IN', you: 'YOU ARE FIRST', yourTeam: 'YOUR TEAM IS IN',
+    pick: 'TICKETS PLEASE', wait: view.phase === 'lobby' ? 'YOU ARE ON' : 'WATCH THE TV', hold: 'NOT YET', open: view.steal ? 'STEAL IT' : 'BUZZ IN', you: 'YOU ARE FIRST', yourTeam: 'YOUR TEAM IS IN',
     late: 'TOO LATE', locked: 'HOLD ON!', timeUp: 'TIME UP', won: 'RIGHT, RIGHT!', wager: 'YOUR STAKE', off: 'WATCH THE TV', out: 'LAST STOP', rapidPick: 'YOUR TURN', rapidReady: 'GET READY', rapidGo: 'NON-STOP', champion: 'WINNER', runnerUp: 'LAST STOP',
   }[state];
   const alarm = ['late', 'locked', 'timeUp', 'out'].includes(state);
@@ -98,6 +103,7 @@ const SCREENS = {
   },
 
   wait: () => quiet(view.phase === 'lobby' ? 'You are in' : 'Eyes on the TV', view.phase === 'lobby' ? 'This turns into your buzzer when a ticket opens.' : null),
+  hold: () => quiet('Listen up', 'Your buzzer opens when the host has read the question.'),
   timeUp: () => quiet('Time up'),
   off: () => quiet('Watch the TV', 'This game is played without this page.'),
   out: () => shout('YOU’RE OUT', 'This is your stop. Heckle the others.'),

@@ -85,7 +85,11 @@ export async function connect(port, role, { team, name = `${role}-${Math.random(
       client.send({ type, rev, ...extra });
       return client.until((view) => view.rev > rev, `${type} to take effect (refused: ${client.refusals.at(-1)})`);
     };
-    client.open = (category, points) => client.act('open', { category, points });
+    /** Opens a clue and, once it has been read out, the buzzers. */
+    client.open = async (category, points) => {
+      await client.act('open', { category, points });
+      return client.act('openBuzzers');
+    };
     client.undo = () => client.act('undo', { entry: client.view.undo.id });
   } else {
     await client.until(Boolean, 'the first view');

@@ -37,7 +37,8 @@ export function lowest(teams) {
 // ---------------------------------------------------------------- the race
 
 // Teams race to buzz on a clue, and on a stakes question once the stakes are in.
-// Both hold the same fields: { round, buzz, locked, winner, revealed }.
+// Both hold the same fields: { round, live, buzz, locked, winner, revealed }. The
+// buzzers stay locked until `live`, so nobody can press while the host is reading.
 
 /** The question the teams are racing for, if there is one. */
 export const raceOf = (game) => game.clue ?? (game.phase === 'stakes' && game.stakes.step === 'question' ? game.stakes : null);

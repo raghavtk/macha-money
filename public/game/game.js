@@ -56,7 +56,7 @@ export function cluesLeft(game, content) {
 }
 
 export function buzzersOpen(race, now) {
-  if (!race || race.revealed || race.buzz || race.timeUp) return false;
+  if (!race?.live || race.revealed || race.buzz || race.timeUp) return false;
   return !(race.timer?.endsAt && race.timer.endsAt <= now);
 }
 
@@ -110,6 +110,17 @@ const ACTIONS = {
     };
   },
 
+  /** The host has read the question out. The buzzers come alive, and so does the clock if there is one. */
+  openBuzzers(game, _, env) {
+    const race = raceOf(game);
+    if (!race || race.live || race.buzz || race.revealed) refuse('There are no locked buzzers to open.');
+    return {
+      game: withRace(game, { live: true, round: env.nextId(), timer: running(race.timer, env.now) }),
+      label: race.timer ? 'start the clock' : 'open the buzzers',
+      cue: { kind: 'live' },
+    };
+  },
+
   // A buzz comes from a phone with the round it was looking at, or from the
   // host marking a team by hand. The host may overrule a timer that ran out.
   buzz(game, { team, round, client = null }, env) {
@@ -155,6 +166,7 @@ const ACTIONS = {
         buzz: null,
         locked,
         ...heard,
+        live: true,
         round: env.nextId(),
         timer: canSteal && !race.timeUp ? running(race.timer, env.now) : race.timer,
       }),
@@ -213,7 +225,7 @@ const ACTIONS = {
     const { clue } = game;
     if (!clue?.timer || clue.revealed || clue.buzz) refuse('There is no timer to restart.');
     return {
-      game: { ...game, clue: { ...clue, timeUp: false, round: env.nextId(), timer: running({ ...clue.timer, left: clue.timer.total }, env.now) } },
+      game: { ...game, clue: { ...clue, timeUp: false, live: true, round: env.nextId(), timer: running({ ...clue.timer, left: clue.timer.total }, env.now) } },
       label: 'restart the timer',
       cue: { kind: 'timer' },
     };
@@ -306,6 +318,7 @@ function newClue(category, points, spare, env) {
   return {
     id: env.nextId(),
     round: env.nextId(),
+    live: false,
     category: category.id,
     points,
     spare,
@@ -317,6 +330,6 @@ function newClue(category, points, spare, env) {
     punchline: false,
     bonus: null,
     timeUp: false,
-    timer: category.timerSeconds ? running(newTimer(category.timerSeconds), env.now) : null,
+    timer: category.timerSeconds ? newTimer(category.timerSeconds) : null,
   };
 }

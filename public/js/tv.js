@@ -3,7 +3,7 @@
 
 import { bubble, bus, gossipScene } from './art.js';
 import { connect } from './conn.js';
-import { $, calm, colourOf, fit, h, hexOf, nextYear, paper, qrSvg, rupees, signed } from './dom.js';
+import { $, calm, colourOf, fit, h, hexOf, nextYear, paper, qrSvg, rupees, shrink, signed } from './dom.js';
 import { Led, ledFonts } from './led.js';
 import { sound } from './sound.js';
 
@@ -35,7 +35,7 @@ ledFonts().then(() => {
   line = connect({
     hello: () => ({ role: 'tv', sound: sound.ready }),
     onView: receive,
-    onLine: (up) => { $('#lost').hidden = up; },
+    onLine: (up, why) => { $('#lost').hidden = up; if (why) $('#lost').textContent = why; },
   });
 });
 
@@ -174,9 +174,10 @@ function clueMessage(clue) {
 }
 
 /** What the sign says while the teams can still go for a question. */
-function callFor({ locked }) {
+function callFor({ locked, live }) {
   if (locked.length === view.teams.filter((t) => !t.out).length) return { text: 'NOBODY LEFT', colour: '#ff4a3d' };
   if (locked.length) return { text: 'STEAL IT', colour: '#ffffff' };
+  if (view.buzzers && !live) return { text: 'LISTEN UP', colour: '#ffffff' };
   return { text: view.buzzers ? 'BUZZ IN' : 'WHO KNOWS IT?' };
 }
 
@@ -312,8 +313,11 @@ function drawTeams(cue) {
     plate.style.setProperty('--c', colourOf(t));
     plate.classList.toggle('up', up.includes(t.id));
     plate.classList.toggle('off', Boolean(race && !race.revealed && race.locked.includes(t.id)));
-    $('.name', plate).textContent = t.name;
-    plate.style.setProperty('--letters', Math.max(1, [...t.name].length));
+    const name = $('.name', plate);
+    if (name.textContent !== t.name) {
+      name.textContent = t.name;
+      shrink(name);
+    }
     const score = $('.score', plate);
     plate.classList.toggle('gone', t.out);
     const instead = t.out ? 'Off the bus'
@@ -327,6 +331,9 @@ function drawTeams(cue) {
     fitScore(score);
   }
 }
+
+// The plates get narrower when something needs the corner.
+new ResizeObserver(() => document.querySelectorAll('.plate .name').forEach((name) => shrink(name))).observe($('#teams'));
 
 const fitScore = (el) => { el.style.fontSize = /^[₹−\d]/.test(el.textContent) && el.textContent.length < 9 ? '' : '44px'; };
 
@@ -374,7 +381,7 @@ function drawScene(cue) {
 const SCENES = {
   closed: () => ({
     key: 'closed',
-    build: (el) => el.append(h('p', {}, 'The questions need a quick fix. The host screen says what is wrong.')),
+    build: (el) => el.append(h('p', {}, 'The questions are not ready yet. The host screen says why.')),
   }),
 
   lobby: () => ({
@@ -619,10 +626,7 @@ const RAPID = {
       list.dataset.now = key;
       list.replaceChildren(...turn.heard.map(({ prompt, answer }, i) => h('li', { class: 'heard paper', data: { mark: turn.marks[i] ?? '' }, style: { '--n': i, '--c': colourOf(team(turn.team)) } },
         h('div', { class: 'tick' }, turn.marks[i] ? mark(turn.marks[i]) : ''), h('div', {}, h('p', {}, prompt), h('strong', {}, answer)))));
-      list.querySelectorAll('strong, p').forEach((text) => {
-        const largest = text.tagName === 'P' ? 32 : 52;
-        for (let size = largest; size > 22 && text.scrollWidth > text.clientWidth; size -= 1) text.style.fontSize = `${size}px`;
-      });
+      list.querySelectorAll('strong, p').forEach((text) => shrink(text, 18));
     },
   },
 };
@@ -640,8 +644,7 @@ const STAKES = {
       h('div', { class: 'category paper torn' }, h('h2', {}, stakes.category)),
       h('p', {}, `The first team in answers for its stake. Right wins it, wrong loses it.${stakes.knockOut ? ' Last place gets off the bus.' : ''}`))),
     update(el) {
-      const title = $('.category h2', el);
-      for (let size = 120; size > 40 && title.scrollWidth > title.clientWidth; size -= 2) title.style.fontSize = `${size}px`;
+      shrink($('.category h2', el), 40);
     },
   },
   text: {

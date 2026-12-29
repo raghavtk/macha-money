@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadContent, parseContent } from '../src/content.js';
+import { parseContent } from '../public/game/questions.js';
+import { loadContent } from '../src/content.js';
 import { setUp, startedGame } from './helpers.js';
 import { knockOutQuiz, quiz } from './quiz.js';
 

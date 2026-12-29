@@ -12,12 +12,13 @@ import { allShown, countCorrect, cutsLast, knockOutChoices, maxWager, stakesChoi
 const LETTERS = 'ABCDEFGHIJ';
 
 function common(session) {
-  const { content, game, buzzers, now } = session;
+  const { content, game, buzzers, hasPhones, now } = session;
   return {
     show: { title: content?.title ?? 'Quiz', event: content?.event ?? '' },
     ready: Boolean(content),
     phase: game.phase,
     buzzers,
+    hasPhones,
     now,
   };
 }
@@ -78,6 +79,7 @@ function tvClue(content, game, now) {
     // A punchline clue looks like any other until the punchline is out.
     format: category.format === 'punchline' ? 'text' : category.format,
     prompt: entry.prompt,
+    live: clue.live,
     open: buzzersOpen(clue, now) && teamsLeft(game, clue).length > 0,
     buzz: clue.buzz?.team ?? null,
     locked: clue.locked,
@@ -136,12 +138,13 @@ function tvRapid(content, game) {
 
 /** What every screen may know about the stakes round itself. */
 function stakesRound(content, game) {
-  const { step, buzz, locked, winner, revealed, out } = game.stakes;
+  const { step, live, buzz, locked, winner, revealed, out } = game.stakes;
   return {
     step,
     name: roundNow(game, content)?.name ?? 'Stakes',
     last: !neighbours(game, content).next,
     knockOut: cutsLast(game, content),
+    live,
     buzz: buzz?.team ?? null,
     locked,
     winner,
@@ -231,6 +234,7 @@ function phoneRace(game, client, now) {
   if (race.winner === client.team) return { state: 'won', points };
   if (race.revealed) return { state: 'wait' };
   if (race.locked.includes(client.team)) return { state: 'locked', points };
+  if (!race.live) return { state: 'hold', points };
   if (race.timeUp || !buzzersOpen(race, now)) return { state: 'timeUp' };
   return { state: 'open', round: race.round, points, steal: race.locked.length > 0 };
 }
@@ -311,6 +315,7 @@ function hostClue({ content, game }, now) {
     bonus: clue.bonus,
     timer: clue.timer,
     timeUp: clue.timeUp,
+    live: clue.live,
     open: buzzersOpen(clue, now) && teamsLeft(game, clue).length > 0,
     nobodyLeft: teamsLeft(game, clue).length === 0,
   };

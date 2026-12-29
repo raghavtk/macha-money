@@ -6,12 +6,12 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import qrcode from 'qrcode-generator';
 import { WebSocketServer } from 'ws';
+import { Refusal } from '../public/game/basics.js';
+import { Session } from '../public/game/session.js';
+import { hostView, phoneView, tvView } from '../public/game/views.js';
 import { loadContent, stampOf } from './content.js';
-import { Refusal } from './basics.js';
 import { isLoopback, lanAddresses } from './net.js';
-import { Session } from './session.js';
 import { FileStore } from './store.js';
-import { hostView, phoneView, tvView } from './views.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(ROOT, 'public');
@@ -57,25 +57,13 @@ export async function startApp({
     const tvs = [...clients].filter(({ role }) => role === 'tv');
     const join = joinInfo();
     const hostUrl = join.url ? `${join.url}/host#${session.hostKey}` : null;
-    return {
-      content: session.content,
-      problems: session.problems,
-      warnings: session.warnings,
-      notice: session.notice,
-      game: session.game,
-      history: session.history,
-      drafts: session.drafts,
-      muted: session.muted,
-      buzzers: session.buzzers,
-      cue: session.cue,
-      rev: session.rev,
-      now: Date.now(),
+    return session.describe({
       phones: phonesByTeam(),
       join,
       tvs: tvs.length,
       tvSound: tvs.some(({ sound }) => sound),
       hostLink: hostUrl && { url: hostUrl, qr: qrPath(hostUrl), addresses },
-    };
+    });
   }
 
   function viewFor(client, state) {
@@ -97,6 +85,10 @@ export async function startApp({
 
   const server = createServer((request, response) => {
     const { pathname } = new URL(request.url, 'http://x');
+    if (pathname === '/js/mode.js') {
+      response.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-cache' });
+      return response.end('export const SERVER = true;\n');
+    }
     const name = PAGES[pathname] ?? decodePath(pathname);
     const file = name && normalize(join(PUBLIC, name));
     const allowed = file?.startsWith(PUBLIC + sep) && TYPES[extname(file)];

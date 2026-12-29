@@ -43,7 +43,7 @@ export function knockOutChoices(game, content) {
 }
 
 const fresh = () => ({
-  step: 'pick', quiz: null, shuffle: [], wagers: {}, round: null, buzz: null, locked: [], winner: null, revealed: false, orders: {}, shown: 0, decided: false, out: null,
+  step: 'pick', quiz: null, shuffle: [], wagers: {}, round: null, live: false, buzz: null, locked: [], winner: null, revealed: false, orders: {}, shown: 0, decided: false, out: null,
 });
 
 export function startStakes(game, env) {

@@ -16,6 +16,7 @@ async function toTheQuestion(t, question, stakes, options = {}) {
   for (const [team, amount] of Object.entries(stakes)) host.send({ type: 'wager', team, amount });
   await host.until((view) => view.stakes.entries.every((entry) => entry.wager === (stakes[entry.team] ?? null)));
   await host.act('stakesNext');
+  await host.act('openBuzzers');
   return game;
 }
 
@@ -141,10 +142,12 @@ test('undoing back to the stakes keeps them, and a phone still showing the quest
   const { host, phones } = await toTheQuestion(t, 'capitals', { 1: 400 });
   const { round } = await phones[1].until((view) => view.state === 'open');
   await host.undo();
+  await host.undo();
   await phones[1].until((view) => view.state === 'wager' && view.wager === 400);
   phones[1].send({ type: 'buzz', round });
   await phones[1].until((_, { refusals }) => refusals.length === 1);
   await host.act('stakesNext');
+  await host.act('openBuzzers');
   await phones[1].until((view) => view.state === 'open');
   phones[1].send({ type: 'buzz', round });
   await phones[1].until((_, { refusals }) => refusals.length === 2);

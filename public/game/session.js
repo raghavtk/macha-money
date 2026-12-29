@@ -2,7 +2,6 @@
 // back; nobody else holds game state. A game is replaced, never edited, so
 // undo is a matter of putting an old one back.
 
-import { randomBytes } from 'node:crypto';
 import { Refusal, paused, playerOf, raceOf, running, teamOf, timerOf, withRace, withTimer } from './basics.js';
 import { COLOURS, MAX_NAME, apply, createGame, defaultTeams } from './game.js';
 import { maxWager } from './stakes.js';
@@ -11,12 +10,14 @@ import { fromLetters } from './views.js';
 const HISTORY_LIMIT = 80;
 // Stakes and orders belong to one question, so these start with none.
 const CLEARS_DRAFTS = ['round', 'stakesPick', 'stakesSwap', 'newGame'];
+const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(36).padStart(2, '0')).join('');
 const freshDrafts = () => ({ wagers: {}, orders: {}, ready: {} });
 
 export class Session {
-  /** `store` has load() and save(). `clock` is swapped out in tests. */
-  constructor({ store, clock = Date.now, onChange = () => {} }) {
+  /** `store` has load() and save(). `hasPhones` is false on the hosted site, where nothing can carry a buzz. */
+  constructor({ store, clock = Date.now, hasPhones = true, onChange = () => {} }) {
     this.store = store;
+    this.hasPhones = hasPhones;
     this.clock = clock;
     this.onChange = onChange;
     this.content = null;
@@ -27,9 +28,9 @@ export class Session {
 
     const saved = store.load();
     this.notice = store.notice ?? null;
-    this.hostKey = saved?.hostKey ?? randomBytes(9).toString('base64url');
+    this.hostKey = saved?.hostKey ?? newKey();
     this.muted = saved?.muted ?? false;
-    this.buzzers = saved?.buzzers ?? true;
+    this.buzzers = hasPhones && (saved?.buzzers ?? true);
     this.address = saved?.address ?? null;
     this.counter = saved?.counter ?? 0;
     this.rev = saved?.rev ?? 0;
@@ -49,6 +50,12 @@ export class Session {
     this.save();
   }
 
+  /** What the views are made from, together with what only the server or the host's tab knows. */
+  describe(extra) {
+    const { content, problems, warnings, notice, game, history, drafts, muted, buzzers, hasPhones, cue, rev } = this;
+    return { content, problems, warnings, notice, game, history, drafts, muted, buzzers, hasPhones, cue, rev, now: this.clock(), ...extra };
+  }
+
   setContent(result) {
     // A broken edit never takes down a game that is already running.
     if (result.ok) this.content = result.content;
@@ -63,7 +70,7 @@ export class Session {
     switch (message.type) {
       case 'undo': return this.undo(message.entry);
       case 'mute': this.muted = Boolean(message.on); break;
-      case 'buzzers': this.buzzers = Boolean(message.on); break;
+      case 'buzzers': this.buzzers = this.hasPhones && Boolean(message.on); break;
       case 'address': this.address = String(message.ip ?? ''); break;
       case 'teamCount': this.setTeamCount(message.count); break;
       case 'team': this.editTeam(message); break;

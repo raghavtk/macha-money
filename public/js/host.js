@@ -3,7 +3,8 @@
 // a new view; nothing here is the truth.
 
 import { connect } from './conn.js';
-import { $, colourOf, h, keep, paper, qrSvg, rupees, signed } from './dom.js';
+import { $, colourOf, h, keep, paper, qrSvg, rupees, shrink, signed } from './dom.js';
+import { SERVER } from './mode.js';
 
 const COLOURS = ['marigold', 'sky', 'parrot', 'rani', 'jacaranda', 'jasmine'];
 const GUARD = 350;
@@ -25,7 +26,7 @@ line = connect({
   hello: () => ({ role: 'host', key: keep.get('localStorage', 'hostKey') }),
   onView: (next) => { view = next; clockOffset = next.now - Date.now(); draw(); },
   onRefused: toast,
-  onLine: (up) => { $('#lost').hidden = up; },
+  onLine: (up, why) => { $('#lost').hidden = up; if (why) $('#lost').textContent = why; },
   onDenied: () => document.body.replaceChildren(h('div', { class: 'denied' },
     h('h1', {}, 'This is the host\'s screen'),
     h('p', {}, 'Open it on the laptop that runs the game. To host from this phone, press More on the laptop\'s host screen and scan the code there.'),
@@ -55,7 +56,7 @@ function part(id, data, build) {
   const key = JSON.stringify(data);
   const el = $(`#${id}`);
   if (drawn[id] === key) return false;
-  const typing = el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
+  const typing = el.contains(document.activeElement) && document.activeElement.matches('input:not([type=file])');
   if (typing && drawn[`${id}:kind`] === data.kind) {
     document.activeElement.addEventListener('blur', () => setTimeout(draw), { once: true });
     return false;
@@ -63,8 +64,13 @@ function part(id, data, build) {
   drawn[id] = key;
   drawn[`${id}:kind`] = data.kind;
   el.replaceChildren(...[build()].flat(Infinity).filter(Boolean));
+  fitNames(el);
   return true;
 }
+
+/** Team names get smaller rather than being cut off. */
+const fitNames = (el) => el.querySelectorAll('.scores small, .team span').forEach((name) => shrink(name));
+addEventListener('resize', () => fitNames(document));
 
 function draw() {
   document.title = `Host: ${view.show.title}`;
@@ -84,11 +90,11 @@ function draw() {
 
   part('alerts', { problems: view.problems, notice: view.notice, tvs: view.tvs, quiet: view.tvs > 0 && !view.tvSound && !view.muted, lobby: view.phase === 'lobby' }, alerts);
   const race = view.clue ?? view.stakes;
+  document.body.dataset.phase = view.phase;
+  $('#scores').hidden = view.phase === 'lobby';
   part('scores', { teams: view.teams, locked: race?.locked }, () => view.teams.map((t) => h('button', {
     style: teamStyle(t), class: t.out ? 'gone' : race?.locked.includes(t.id) ? 'out' : '', 'aria-label': `${t.name}, ${rupees(t.score)}${t.out ? ', out of the game' : ''}. Edit score`, onclick: () => editScore(t.id),
   }, h('small', {}, t.name), h('b', {}, t.out ? 'Out' : rupees(t.score)))));
-  $('#scores').hidden = view.phase === 'lobby';
-  document.body.classList.toggle('waiting', Boolean(race && !race.buzz && !race.revealed && (view.clue || race.step === 'question')));
 
   const screen = view.ready ? SCREENS[view.phase]() : SCREENS.broken();
   const { turn } = view.rapid ?? {};
@@ -109,12 +115,12 @@ function alerts() {
   const out = [];
   if (view.problems.length) {
     out.push(h('div', { class: 'alert', role: 'alert' },
-      view.ready ? 'The questions have a problem. The game carries on with the last good version.' : 'The questions have a problem. Fix them and save, and the game picks it up.',
+      view.ready ? 'The questions have a problem. The game carries on with the last good version.' : `The questions have a problem. ${view.hasPhones ? 'Fix them and save, and the game picks it up.' : 'Fix them, then choose the folder again.'}`,
       h('ul', {}, view.problems.slice(0, 6).map((p) => h('li', {}, p))), view.problems.length > 6 && h('p', {}, `And ${view.problems.length - 6} more.`)));
   }
   if (view.notice) out.push(h('div', { class: 'alert' }, view.notice));
   if (view.phase !== 'lobby') {
-    if (!view.tvs) out.push(h('div', { class: 'alert mild' }, 'The TV page is not open. On the laptop, open ', h('b', {}, `localhost:${location.port || 80}/tv`)));
+    if (!view.tvs) out.push(h('div', { class: 'alert mild' }, 'The TV page is not open. ', openTv()));
     else if (!view.tvSound && !view.muted) out.push(h('div', { class: 'alert mild' }, 'The TV is silent. Click once on the TV page to turn the sound on.'));
   }
   return out;
@@ -123,19 +129,42 @@ function alerts() {
 // ---------------------------------------------------------------- dock pieces
 
 const say = (text, colour) => h('div', { class: 'say', style: colour ? { '--c': colour } : {} }, h('i'), text);
-const main = (label, run, { key = ' ', cls = '', small } = {}) => h('button', { class: `main ${cls}`, data: { key }, onclick: guarded(run) }, h('span', {}, label), small && h('small', {}, small), h('kbd', {}, key === ' ' ? 'Space' : key.toUpperCase()));
+const main = (label, run, { key = ' ', cls = '', small, wait } = {}) => h('button', { class: `main ${cls}`, data: { key }, onclick: guarded(run, wait) }, h('span', {}, label), small && h('small', {}, small), h('kbd', {}, key === ' ' ? 'Space' : key.toUpperCase()));
 const minor = (label, run, disabled) => h('button', { class: 'minor', disabled: Boolean(disabled), onclick: guarded(run) }, label);
 const row = (...items) => h('div', { class: 'row' }, items);
-const longestWord = (name) => Math.max(1, ...name.split(' ').map((word) => [...word].length));
-const teamButtons = (run, off = []) => h('div', { class: 'row teams', style: { '--n': playing().length } }, playing().map((t) => h('button', {
-  class: 'team', style: { ...teamStyle(t), '--letters': longestWord(t.name) }, data: { key: t.id }, disabled: off.includes(t.id), onclick: guarded(() => run(t.id)),
+const teamButtons = (run, off = []) => h('div', { class: 'row teams' }, playing().map((t) => h('button', {
+  class: 'team', style: teamStyle(t), data: { key: t.id }, disabled: off.includes(t.id), onclick: guarded(() => run(t.id)),
 }, h('span', {}, t.name), h('kbd', {}, t.id))));
 
 /** A second tap in the same place must not land on a button that just appeared there. */
-const guarded = (run) => (event) => {
-  if (event.isTrusted && event.detail > 0 && performance.now() - dockChanged < GUARD) return;
+const guarded = (run, wait = GUARD) => (event) => {
+  if (event.isTrusted && event.detail > 0 && performance.now() - dockChanged < wait) return;
   run();
 };
+
+/** The TV page, for the laptop. The tab has a name, so a second click finds the first one. */
+const openTv = () => (SERVER
+  ? ['On the laptop, open ', h('a', { href: 'tv', target: 'tv' }, `localhost:${location.port || 80}/tv`)]
+  : h('a', { href: 'tv.html', target: 'tv' }, 'Open the TV page'));
+
+/** On the hosted site the questions come from a folder on the laptop, because the site itself is public. */
+function questionPicker(label) {
+  const input = h('input', { type: 'file', webkitdirectory: true, class: 'hush' });
+  input.addEventListener('change', async () => {
+    const all = [...input.files].map((file) => ({ file, path: file.webkitRelativePath }));
+    const [show] = all.filter(({ path }) => path.endsWith('/show.json')).sort((a, b) => a.path.length - b.path.length);
+    const folder = show ? show.path.slice(0, -'show.json'.length) : '';
+    const files = {};
+    for (const { file, path } of show ? all : []) {
+      const name = path.startsWith(folder) ? path.slice(folder.length) : '';
+      if (/^(categories\/)?[^/]+\.json$/.test(name)) files[name] = await file.text();
+    }
+    line.send({ type: 'questions', files });
+    input.value = '';
+    setTimeout(() => toast(view.problems.length ? 'Those questions have a problem.' : 'Questions loaded.'), 100);
+  });
+  return [h('label', { class: 'picker' }, label, input), h('p', { class: 'note' }, 'They stay in this browser. The browser may call this an upload, but nothing is sent anywhere.')];
+}
 
 // ---------------------------------------------------------------- screens
 
@@ -153,9 +182,10 @@ const whereAmI = (name) => {
 const SCREENS = {
   broken: () => ({
     data: { problems: view.problems.length },
-    main: () => h('h1', {}, 'Waiting for the questions'),
+    main: () => (view.hasPhones ? h('h1', {}, 'Waiting for the questions') : h('div', { class: 'steps' }, h('h1', {}, 'Choose the questions'),
+      h('p', {}, 'Pick the content folder on this laptop, the one with show.json in it.'), questionPicker('Choose the folder'))),
     dockData: {},
-    dock: () => say('The game starts once they are fixed.'),
+    dock: () => say(view.hasPhones ? 'The game starts once they are fixed.' : 'The game starts once it has its questions.'),
   }),
 
   lobby() {
@@ -166,11 +196,13 @@ const SCREENS = {
         h('section', {}, h('h2', {}, 'TV'),
           view.tvs
             ? h('p', { class: view.tvSound ? 'good' : 'todo' }, view.tvSound ? 'Open, with sound' : 'Open, but silent. Click once on the TV page.')
-            : h('p', { class: 'todo' }, 'On the laptop, open ', h('a', { href: '/tv', target: 'tv', style: { color: 'var(--mustard)' } }, `localhost:${location.port || 80}/tv`), ' and drag it to the TV.')),
+            : h('p', { class: 'todo' }, openTv(), ' and drag it to the TV.')),
         h('section', {}, h('h2', {}, 'Teams'),
           h('div', { class: 'seg' }, [3, 4].map((n) => h('button', { 'aria-pressed': String(view.teams.length === n), onclick: () => act('teamCount', { count: n }) }, `${n} teams`))),
           view.teams.map((t) => teamRow(t))),
-        h('section', {}, h('h2', {}, 'Phone buzzers'), buzzerSwitch(),
+        !view.hasPhones && h('section', {}, h('h2', {}, 'Buzzers'), h('p', {}, 'Use BuzzIn or raised hands, then press 1 to 4 for the team that was first.')),
+        !view.hasPhones && h('section', {}, h('h2', {}, 'Questions'), questionPicker('Choose the questions again')),
+        view.hasPhones && h('section', {}, h('h2', {}, 'Phone buzzers'), buzzerSwitch(),
           view.buzzers && h('p', { class: phones ? 'good' : 'todo' }, phones ? `${phones} connected${view.unassigned ? `, ${view.unassigned} still picking a team` : ''}` : 'Players scan the code on the TV. No phones? Press 1 to 4 when a team shouts.'),
           view.buzzers && addressPicker()),
         view.warnings.length > 0 && h('section', {}, h('h2', {}, 'Worth a look in the questions'), view.warnings.map((w) => h('p', { class: 'note' }, w)))),
@@ -285,7 +317,7 @@ function clueDock(clue) {
     if (clue.format !== 'punchline') return [status, main('Back to the board', back), spare];
     const bonus = clue.bonus
       ? say(`${team(clue.bonus).name} got the +${clue.bonusPoints}.`, colourOf(team(clue.bonus)))
-      : [h('div', { class: 'say' }, `Who said the punchline first? +${rupees(clue.bonusPoints)}`), teamButtons((id) => act('bonus', { team: id }))];
+      : [h('div', { class: 'say' }, 'Who said the punchline first? ', h('span', { class: 'whole' }, `+${rupees(clue.bonusPoints)}`)), teamButtons((id) => act('bonus', { team: id }))];
     return clue.punchlineOut
       ? [bonus, main('Back to the board', back)]
       : [bonus, main('Land the punchline', () => act('punchline')), minor('Skip the punchline', back)];
@@ -313,14 +345,23 @@ function raceDock(race, worth, extras, heard) {
     ];
   }
 
-  if (race.nobodyLeft) return [say('Everyone is locked out.', 'var(--stop)'), main('Reveal the answer', () => act('reveal')), extras];
+  // The answer cannot be taken back once the room has seen it. So it has a key of its own, and it
+  // ignores a slow double tap on the button that opened the buzzers.
+  const reveal = main('Reveal the answer', () => act('reveal'), { key: 'a', wait: 1200 });
+  if (race.nobodyLeft) return [say('Everyone is locked out.', 'var(--stop)'), reveal, extras];
+
+  if (!race.live && (view.buzzers || race.timer)) {
+    return view.buzzers
+      ? [say(race.script ? 'They can buzz in while you read, so open the buzzers first.' : 'Read it out. The buzzers are locked.'), main('Open the buzzers', () => act('openBuzzers')), extras]
+      : [say('Read it out, then start the clock.'), main('Start the clock', () => act('openBuzzers')), extras];
+  }
 
   const steal = race.locked.length > 0;
   return [
     race.timeUp ? say('Time is up.', 'var(--stop)')
       : say(!view.buzzers ? (steal ? 'Who wants to steal?' : 'Who was first?') : steal ? 'Buzzers are open for a steal.' : 'Buzzers are open.', 'var(--go)'),
     teamButtons((id) => act('buzz', { team: id }), race.locked),
-    main('Reveal the answer', () => act('reveal')),
+    reveal,
     race.timeUp && minor('Give them the full time again', () => act('restartTimer')),
     extras,
   ];
@@ -448,9 +489,13 @@ function stakesNotes(stakes) {
     if (stakes.locked.includes(id)) return `Wrong, ${signed(-wager)}`;
     return `Staked ${rupees(wager)}`;
   };
-  return h('div', { class: 'entries' }, stakes.format === 'order' && h('h1', {}, 'The right order'), question, stakes.note && h('p', { class: 'note' }, stakes.note),
-    stakes.entries.map((entry) => entryCard(entry, stakes.buzz === entry.team && !stakes.revealed ? `Playing for ${rupees(entry.wager)}` : outcome(entry),
-      stakes.format === 'order' && stakes.buzz === entry.team && !stakes.revealed && letterPad(stakes, entry))));
+  const answering = stakes.revealed ? undefined : stakes.entries.find((entry) => entry.team === stakes.buzz);
+  const card = (entry) => (entry === answering
+    ? entryCard(entry, `Playing for ${rupees(entry.wager)}`, stakes.format === 'order' && letterPad(stakes, entry))
+    : entryCard(entry, outcome(entry)));
+  // The team that is answering comes first, so its letters are in reach on a phone.
+  return h('div', { class: 'entries' }, answering && card(answering), stakes.format === 'order' && h('h1', {}, 'The right order'), question, stakes.note && h('p', { class: 'note' }, stakes.note),
+    stakes.entries.filter((entry) => entry !== answering).map(card));
 }
 
 /** Where the host taps in the order a team is calling out. The TV shows it as it fills up. */
@@ -528,7 +573,9 @@ function confirmNew() {
 
 $('#menu').addEventListener('click', () => {
   const link = view.hostLink;
-  openSheet(h('h2', {}, 'Phone buzzers'), h('div', { class: 'seg' }, [true, false].map((on) => h('button', { 'aria-pressed': String(view.buzzers === on), onclick: () => { act('buzzers', { on }); sheet.close(); } }, on ? 'On' : 'Off'))),
+  const quiet = h('button', { onclick: () => { act('mute', { on: !view.muted }); sheet.close(); } }, view.muted ? 'Turn the sound on' : 'Turn the sound off');
+  if (!view.hasPhones) return openSheet(quiet, h('h2', {}, 'Questions'), questionPicker('Choose the questions again'), view.phase !== 'lobby' && h('button', { onclick: confirmNew }, 'Start a new game'));
+  return openSheet(quiet, h('h2', {}, 'Phone buzzers'), h('div', { class: 'seg' }, [true, false].map((on) => h('button', { 'aria-pressed': String(view.buzzers === on), onclick: () => { act('buzzers', { on }); sheet.close(); } }, on ? 'On' : 'Off'))),
     h('h2', {}, 'Host from your phone'),
     link ? [h('p', { class: 'soft' }, 'Scan this with your own phone. Keep it off the TV: it opens the answers.'), qrSvg(link.qr)] : h('p', {}, 'No Wi-Fi found on this laptop.'),
     addressPicker(), view.phase !== 'lobby' && h('button', { onclick: confirmNew }, 'Start a new game'));
@@ -566,7 +613,7 @@ addEventListener('keydown', (event) => {
 });
 
 // With the TV page and this page on one laptop, it is easy to leave the keys in the wrong window.
-const keyboard = matchMedia('(hover: hover) and (pointer: fine)');
+const keyboard = matchMedia('(min-width: 940px) and (hover: hover) and (pointer: fine)');
 const focusCheck = () => { $('#asleep').hidden = document.hasFocus() || !keyboard.matches; };
 addEventListener('focus', focusCheck);
 addEventListener('blur', () => setTimeout(focusCheck, 50));

@@ -162,6 +162,7 @@ const EFFECTS = {
     whistle(at + 0.45, 0.4);
   },
 };
+EFFECTS.live = EFFECTS.rapidGo;
 EFFECTS.rapid = EFFECTS.stakes;
 EFFECTS.envelope = EFFECTS.open;
 EFFECTS.knockOut = EFFECTS.timeUp;

@@ -78,6 +78,9 @@ test('undo puts back the score and the moment before it', async (t) => {
   assert.equal(host.view.teams[0].score, 100);
   await host.undo();
   await host.undo();
+  assert.equal(host.view.clue.live, true);
+  await host.undo();
+  await phones[1].until((view) => view.state === 'hold');
   await host.undo();
   assert.equal(host.view.phase, 'board');
   await phones[1].until((view) => view.state === 'wait');
@@ -132,9 +135,12 @@ test('the spare replaces the clue for the same points and can be used once', asy
   await tv.until((view) => view.clue.prompt === 'Plain spare question');
   assert.equal(tv.view.clue.points, 200);
   assert.equal(host.view.clue.spares, 0);
+  await phones[2].until((view) => view.state === 'hold');
+  await host.act('openBuzzers');
   await phones[1].until((view) => view.state === 'open');
   host.send({ type: 'spare', rev: host.view.rev });
   await host.until((_, { refusals }) => refusals.length);
+  await host.undo();
   await host.undo();
   await tv.until((view) => view.clue.prompt === 'Plain question 200');
   assert.equal(host.view.clue.spares, 1);
