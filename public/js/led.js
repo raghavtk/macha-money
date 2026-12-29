@@ -57,7 +57,13 @@ export class Led {
     const step = (time) => {
       if (run !== this.run) return;
       this.frame.clear();
-      draw(this.frame.ctx, (time - start) / 1000);
+      this.frame.ctx.save();
+      try {
+        // The first frame can carry a time from just before `start`.
+        draw(this.frame.ctx, Math.max(0, time - start) / 1000);
+      } finally {
+        this.frame.ctx.restore();
+      }
       this.paint();
       if (!calm()) requestAnimationFrame(step);
     };
@@ -85,7 +91,7 @@ export class Led {
     const start = performance.now();
     const step = (time) => {
       if (run !== this.run) return;
-      const x = Math.floor(((time - start) / 1000) * 62) % (Math.ceil(width) + 40);
+      const x = Math.floor((Math.max(0, time - start) / 1000) * 62) % (Math.ceil(width) + 40);
       this.frame.clear();
       this.frame.ctx.drawImage(long.canvas, -x, 0);
       this.frame.ctx.drawImage(long.canvas, Math.ceil(width) + 40 - x, 0);

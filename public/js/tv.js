@@ -320,7 +320,7 @@ function rollScore(el, t, cue) {
   const start = performance.now();
   const step = (time) => {
     if (shownScores.get(t.id) !== t.score || !el.isConnected) return;
-    const p = Math.min(1, (time - start) / 420);
+    const p = Math.min(1, Math.max(0, time - start) / 420);
     el.textContent = rupees(Math.round((from + (t.score - from) * (1 - (1 - p) ** 3)) / 10) * 10);
     if (p < 1) requestAnimationFrame(step);
     else el.textContent = rupees(t.score);
