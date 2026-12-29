@@ -6,3 +6,5 @@ data/
 # The answers. This repo is public, so keep the questions out of it.
 # If the repo becomes private, delete the next line to back them up here.
 content/questions.json
+
+.claude/

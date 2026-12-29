@@ -1,0 +1,432 @@
+// The host's controls. The screen always answers two questions: what do I say,
+// and what do I press next. Every change goes to the server and comes back as
+// a new view; nothing here is the truth.
+
+import { connect } from './conn.js';
+import { $, colourOf, h, keep, paper, qrSvg, rupees, signed } from './dom.js';
+
+const COLOURS = ['marigold', 'sky', 'parrot', 'rani', 'jacaranda', 'jasmine'];
+const GUARD = 350;
+
+let view = null;
+let line;
+let dockKey = '';
+let dockChanged = 0;
+let armed = true;
+
+// The key arrives in the link once, then lives in this browser.
+if (location.hash.length > 1) {
+  keep.set('localStorage', 'hostKey', location.hash.slice(1));
+  history.replaceState(null, '', location.pathname);
+}
+
+line = connect({
+  hello: () => ({ role: 'host', key: keep.get('localStorage', 'hostKey') }),
+  onView: (next) => { view = next; draw(); },
+  onRefused: toast,
+  onLine: (up) => { $('#lost').hidden = up; },
+  onDenied: () => document.body.replaceChildren(h('div', { class: 'denied' },
+    h('h1', {}, 'This is the host\'s screen'),
+    h('p', {}, 'Open it on the laptop that runs the game. To host from this phone, press More on the laptop\'s host screen and scan the code there.'),
+    h('p', {}, h('a', { href: '/', style: { color: 'var(--mustard)' } }, 'Here to play? Get your buzzer.')))),
+});
+
+const act = (type, extra = {}) => {
+  if (!line.send({ type, rev: view.rev, ...extra })) toast('Not connected. Try again in a second.');
+};
+const team = (id) => view.teams.find((t) => t.id === id);
+const teamStyle = (t) => ({ '--c': colourOf(t) });
+
+function toast(text) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { el.hidden = true; }, 3200);
+}
+
+// ---------------------------------------------------------------- drawing
+
+const drawn = {};
+/** Redraws a part only when its data changed, and never under a typing finger. */
+function part(id, data, build) {
+  const key = JSON.stringify(data);
+  const el = $(`#${id}`);
+  if (drawn[id] === key) return false;
+  const typing = el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
+  if (typing && drawn[`${id}:kind`] === data.kind) {
+    document.activeElement.addEventListener('blur', () => setTimeout(draw), { once: true });
+    return false;
+  }
+  drawn[id] = key;
+  drawn[`${id}:kind`] = data.kind;
+  el.replaceChildren(...[build()].flat(Infinity).filter(Boolean));
+  return true;
+}
+
+function draw() {
+  document.title = `Host: ${view.show.title}`;
+  const undo = $('#undo');
+  undo.disabled = !view.undo;
+  $('.what', undo).textContent = view.undo ? `Undo: ${view.undo.label}` : 'Nothing to undo';
+  const mute = $('#mute');
+  if (mute.dataset.off !== String(view.muted)) {
+    mute.dataset.off = String(view.muted);
+    mute.classList.toggle('on', view.muted);
+    mute.setAttribute('aria-label', view.muted ? 'Sound is off. Turn it on' : 'Sound is on. Turn it off');
+    mute.replaceChildren(h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' },
+      h('path', { svg: true, d: 'M3 9v6h4l6 5V4L7 9z', fill: 'currentColor' }),
+      h('path', { svg: true, d: view.muted ? 'M16.500 9l5 6m0-6l-5 6' : 'M16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round' })),
+    h('span', {}, view.muted ? 'Sound off' : 'Sound on'), h('kbd', {}, 'M'));
+  }
+
+  part('alerts', { problems: view.problems, notice: view.notice, tvs: view.tvs, quiet: view.tvs > 0 && !view.tvSound && !view.muted, lobby: view.phase === 'lobby' }, alerts);
+  part('scores', { teams: view.teams, locked: view.clue?.locked }, () => view.teams.map((t) => h('button', {
+    style: teamStyle(t), class: view.clue?.locked.includes(t.id) ? 'out' : '', 'aria-label': `${t.name}, ${rupees(t.score)}. Edit score`, onclick: () => editScore(t.id),
+  }, h('small', {}, t.name), h('b', {}, rupees(t.score)))));
+  $('#scores').hidden = view.phase === 'lobby';
+  document.body.classList.toggle('waiting', Boolean(view.clue && !view.clue.buzz && !view.clue.revealed));
+
+  const screen = view.ready ? SCREENS[view.phase]() : SCREENS.broken();
+  const place = `${view.phase}:${view.clue?.id ?? view.final?.step ?? view.board?.index}`;
+  part('main', { kind: place, ...screen.data }, screen.main);
+  if (drawn.place !== place) $('#main').scrollTop = 0;
+  drawn.place = place;
+
+  if (part('dock', { kind: 'dock', ...screen.dockData }, screen.dock)) {
+    const shape = [...$('#dock').querySelectorAll('button')].map((b) => b.textContent).join('|');
+    if (shape !== dockKey) dockChanged = performance.now();
+    dockKey = shape;
+  }
+}
+
+function alerts() {
+  const out = [];
+  if (view.problems.length) {
+    out.push(h('div', { class: 'alert', role: 'alert' },
+      view.ready ? 'The questions file has a problem. The game carries on with the last good version.' : 'The questions file has a problem. Fix it and save, and the game picks it up.',
+      h('ul', {}, view.problems.slice(0, 6).map((p) => h('li', {}, p))), view.problems.length > 6 && h('p', {}, `And ${view.problems.length - 6} more.`)));
+  }
+  if (view.notice) out.push(h('div', { class: 'alert' }, view.notice));
+  if (view.phase !== 'lobby') {
+    if (!view.tvs) out.push(h('div', { class: 'alert mild' }, 'The TV page is not open. On the laptop, open ', h('b', {}, `localhost:${location.port || 80}/tv`)));
+    else if (!view.tvSound && !view.muted) out.push(h('div', { class: 'alert mild' }, 'The TV is silent. Click once on the TV page to turn the sound on.'));
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- dock pieces
+
+const say = (text, colour) => h('div', { class: 'say', style: colour ? { '--c': colour } : {} }, h('i'), text);
+const main = (label, run, { key = ' ', cls = '', small } = {}) => h('button', { class: `main ${cls}`, data: { key }, onclick: guarded(run) }, h('span', {}, label), small && h('small', {}, small), h('kbd', {}, key === ' ' ? 'Space' : key.toUpperCase()));
+const minor = (label, run, disabled) => h('button', { class: 'minor', disabled: Boolean(disabled), onclick: guarded(run) }, label);
+const row = (...items) => h('div', { class: 'row' }, items);
+const teamButtons = (run, off = [], prefix = '') => h('div', { class: 'row' }, view.teams.map((t) => h('button', {
+  class: 'team', style: teamStyle(t), data: { key: t.id }, disabled: off.includes(t.id), onclick: guarded(() => run(t.id)),
+}, h('span', {}, prefix + t.name), h('kbd', {}, t.id))));
+
+/** A second tap in the same place must not land on a button that just appeared there. */
+const guarded = (run) => (event) => {
+  if (event.isTrusted && event.detail > 0 && performance.now() - dockChanged < GUARD) return;
+  run();
+};
+
+// ---------------------------------------------------------------- screens
+
+const SCREENS = {
+  broken: () => ({
+    data: { problems: view.problems.length },
+    main: () => h('h1', {}, 'Waiting for the questions file'),
+    dockData: {},
+    dock: () => say('The game starts once the file is fixed.'),
+  }),
+
+  lobby() {
+    const phones = view.teams.reduce((sum, t) => sum + t.phones, 0) + view.unassigned;
+    return {
+      data: { teams: view.teams, tvs: view.tvs, tvSound: view.tvSound, join: view.join.url, unassigned: view.unassigned, warnings: view.warnings, addresses: view.hostLink?.addresses },
+      main: () => h('div', { class: 'steps' },
+        h('section', {}, h('h2', {}, 'TV'),
+          view.tvs
+            ? h('p', { class: view.tvSound ? 'good' : 'todo' }, view.tvSound ? 'Open, with sound' : 'Open, but silent. Click once on the TV page.')
+            : h('p', { class: 'todo' }, 'On the laptop, open ', h('a', { href: '/tv', target: 'tv', style: { color: 'var(--mustard)' } }, `localhost:${location.port || 80}/tv`), ' and drag it to the TV.')),
+        h('section', {}, h('h2', {}, 'Teams'),
+          h('div', { class: 'seg' }, [3, 4].map((n) => h('button', { 'aria-pressed': String(view.teams.length === n), onclick: () => act('teamCount', { count: n }) }, `${n} teams`))),
+          view.teams.map((t) => teamRow(t))),
+        h('section', {}, h('h2', {}, 'Phones'),
+          h('p', { class: phones ? 'good' : 'todo' }, phones ? `${phones} connected${view.unassigned ? `, ${view.unassigned} still picking a team` : ''}` : 'Players scan the code on the TV. No phones? Press 1 to 4 when a team shouts.'),
+          addressPicker()),
+        view.warnings.length > 0 && h('section', {}, h('h2', {}, 'Worth a look in the questions'), view.warnings.map((w) => h('p', { class: 'note' }, w)))),
+      dockData: { ready: true },
+      dock: () => main('Start the game', () => act('start')),
+    };
+  },
+
+  board() {
+    const { board } = view;
+    const next = board.index + 1;
+    const hasNext = next < board.all.length;
+    const onward = () => (hasNext ? act('board', { to: next }) : act('final'));
+    return {
+      data: { board },
+      main: () => [
+        h('div', { class: 'where' }, h('h1', {}, board.name),
+          board.index > 0 && h('button', { onclick: () => act('board', { to: board.index - 1 }) }, 'Previous board')),
+        h('div', { class: 'shelf' }, board.columns.map((column) => h('section', {}, h('h3', {}, column.title),
+          h('div', { class: 'fares' }, column.slots.map((slot, y) => h('button', {
+            style: { '--paper': paper(y) }, disabled: slot.played, 'aria-label': `${column.title}, ${slot.points}${slot.played ? ', played' : ''}`,
+            onclick: () => act('open', { category: column.id, points: slot.points }),
+          }, rupees(slot.points))))))),
+      ],
+      dockData: { left: board.left, index: board.index },
+      dock: () => (board.left
+        ? [say(`Tap the ticket they pick. ${board.left} left.`, 'var(--go)'), minor(hasNext ? `Move on to board ${next + 1}` : 'Move on to the final', onward)]
+        : [say('That was the last ticket.'), main(hasNext ? `Go to board ${next + 1}` : 'Start the final', onward)]),
+    };
+  },
+
+  clue() {
+    const { clue } = view;
+    const { timer, ...still } = clue;
+    return { data: { clue: { ...still, buzz: null, locked: null, open: null } }, main: () => clueNotes(clue), dockData: { clue: still, timed: Boolean(timer), teams: view.teams.map(({ id, name, colour }) => [id, name, colour]) }, dock: () => clueDock(clue) };
+  },
+
+  final() {
+    const { final } = view;
+    return { data: { final }, main: () => finalNotes(final), dockData: { final, teams: view.teams }, dock: () => finalDock(final) };
+  },
+
+  winner() {
+    const first = view.standings.filter((s) => s.place === 1).map((s) => team(s.team).name).join(' and ');
+    return {
+      data: { standings: view.standings, teams: view.teams },
+      main: () => h('div', { class: 'clue' }, h('h1', {}, `${first} won`), h('ul', { class: 'key-list' }, view.standings.map((s) => h('li', {}, h('b', {}, s.place), team(s.team).name, h('span', {}, rupees(team(s.team).score)))))),
+      dockData: {},
+      dock: () => [say('That is the game. Happy New Year.', 'var(--go)'), minor('Start a new game', confirmNew)],
+    };
+  },
+};
+
+function teamRow(t) {
+  const input = h('input', { value: t.name, maxlength: '18', 'aria-label': `Name of team ${t.id}`, autocomplete: 'off', enterkeyhint: 'done' });
+  input.addEventListener('input', () => act('team', { team: t.id, name: input.value }));
+  input.addEventListener('keydown', (event) => event.key === 'Enter' && input.blur());
+  return h('div', { class: 'teamrow', style: teamStyle(t) },
+    h('div', { class: 'n' }, t.id), input, h('div', { class: 'count' }, t.phones === 1 ? '1 phone' : `${t.phones} phones`),
+    h('div', { class: 'swatches' }, COLOURS.map((colour) => h('button', {
+      style: { '--c': `var(--${colour})` }, 'aria-label': `${colour}`, 'aria-pressed': String(colour === t.colour), onclick: () => act('team', { team: t.id, colour }),
+    }))));
+}
+
+function addressPicker() {
+  const addresses = view.hostLink?.addresses ?? [];
+  if (addresses.length < 2) return null;
+  return h('div', { style: { 'margin-top': '10px' } }, h('p', {}, 'If the code does not open on phones, try another address:'),
+    h('div', { class: 'seg', style: { 'margin-top': '6px' } }, addresses.map(({ ip, name }) => h('button', { 'aria-pressed': String(ip === view.join.ip), title: name, onclick: () => act('address', { ip }) }, ip))));
+}
+
+// ---------------------------------------------------------------- a clue
+
+function clueNotes(clue) {
+  if (clue.missing) return h('div', { class: 'clue' }, h('h1', {}, 'This clue is no longer in the questions file'), h('p', {}, 'Go back to the board and pick another.'));
+  const canShow = (what, label) => clue[what] && h('div', {}, h('span', {}, `${label}: `, h('b', {}, clue[what])),
+    clue.shown.includes(what) ? h('span', { class: 'good' }, 'On the TV') : h('button', { disabled: clue.revealed, onclick: () => act('show', { what }) }, 'Show on TV'));
+  return h('div', { class: 'clue' },
+    h('div', { class: 'head' }, h('span', {}, `${clue.title}${clue.secretTitle ? ` (${clue.secretTitle})` : ''}${clue.isSpare ? ', spare' : ''}`), h('span', {}, rupees(clue.points))),
+    clue.rule && h('p', { class: 'note' }, clue.rule),
+    clue.script
+      ? h('div', { class: 'script' }, clue.script.map((text) => h('p', {}, text)))
+      : h('p', { class: 'ask' }, clue.letters && h('span', { class: 'letters' }, `${clue.letters}  `), clue.prompt),
+    h('div', { class: `answer ${clue.punchline ? '' : 'pinned'}` }, h('span', {}, clue.revealed ? 'Answer, on the TV' : 'Answer'), h('strong', {}, clue.answer)),
+    clue.items && h('ul', { class: 'key-list', style: { margin: 0 } }, clue.items.map((item) => h('li', {}, item.name, h('span', {}, item.group === 'pokemon' ? 'Pokémon' : 'Pharmacy')))),
+    clue.punchline && h('div', { class: 'answer second' }, h('span', {}, clue.punchlineOut ? 'Punchline, on the TV' : 'Punchline, for after the answer'), h('strong', {}, clue.punchline)),
+    clue.note && h('p', { class: 'note' }, clue.note),
+    (clue.meaning || clue.hint) && h('div', { class: 'shows' }, canShow('meaning', 'Meaning'), canShow('hint', 'Hint')));
+}
+
+function clueDock(clue) {
+  const back = () => act('close');
+  if (clue.missing) return [say('This clue has gone.'), main('Back to the board', back)];
+
+  if (clue.revealed) {
+    const winner = clue.winner && team(clue.winner);
+    const status = say(winner ? `${winner.name} got it.` : 'Nobody got it.', winner && colourOf(winner));
+    const spare = !winner && minor(clue.spares ? 'Swap in the spare' : 'No spare left', () => act('spare'), !clue.spares);
+    if (clue.format !== 'punchline') return [status, main('Back to the board', back), spare];
+    const bonus = clue.bonus
+      ? say(`${team(clue.bonus).name} got the +${clue.bonusPoints}.`, colourOf(team(clue.bonus)))
+      : [h('div', { class: 'say' }, `Who said the punchline first? +${rupees(clue.bonusPoints)}`), teamButtons((id) => act('bonus', { team: id }))];
+    return clue.punchlineOut
+      ? [bonus, main('Back to the board', back)]
+      : [bonus, main('Land the punchline', () => act('punchline')), minor('Skip the punchline', back)];
+  }
+
+  const extras = row(
+    minor(clue.spares ? 'Swap in the spare' : 'No spare left', () => act('spare'), !clue.spares),
+    minor('Skip this clue', () => act('close', { skip: true })),
+  );
+
+  if (clue.buzz) {
+    const who = team(clue.buzz);
+    return [
+      say(`${who.name} buzzed first.`, colourOf(who)),
+      row(
+        main('Wrong', () => act('wrong'), { key: 'w', cls: 'wrong', small: signed(-clue.points) }),
+        main('Right', () => act('right'), { key: 'r', cls: 'right', small: signed(clue.points) }),
+      ),
+    ];
+  }
+
+  if (clue.nobodyLeft) return [say('Everyone is locked out.', 'var(--stop)'), main('Reveal the answer', () => act('reveal')), extras];
+
+  const steal = clue.locked.length > 0;
+  return [
+    clue.timeUp ? say('Time is up. Buzzers are closed.', 'var(--stop)') : say(steal ? 'Buzzers are open for a steal.' : 'Buzzers are open.', 'var(--go)'),
+    teamButtons((id) => act('buzz', { team: id }), clue.locked),
+    main('Reveal the answer', () => act('reveal')),
+    clue.timeUp && minor('Give them the full time again', () => act('restartTimer')),
+    extras,
+  ];
+}
+
+// ---------------------------------------------------------------- the final
+
+function finalNotes(final) {
+  if (final.step === 'wager') {
+    return h('div', { class: 'entries' }, h('h1', {}, final.title), h('p', {}, final.rule),
+      h('p', { class: 'note' }, 'Phones can enter these. For a team without one, type it here.'),
+      final.entries.map((entry) => {
+        const t = team(entry.team);
+        const input = h('input', { inputmode: 'numeric', value: entry.wager === null ? '' : String(entry.wager), placeholder: 'No wager', 'aria-label': `Wager for ${t.name}`, enterkeyhint: 'done' });
+        const set = (amount) => act('wager', { team: t.id, amount });
+        input.addEventListener('change', () => input.value.trim() && set(Number(input.value.replace(/[^\d]/g, ''))));
+        input.addEventListener('keydown', (event) => event.key === 'Enter' && input.blur());
+        return h('div', { class: 'entry', style: teamStyle(t) },
+          h('div', { class: 'line' }, t.name, h('span', { class: entry.ready ? 'good' : '' }, entry.ready ? 'Locked in' : `Up to ${rupees(entry.max)}`)),
+          h('div', { class: 'tools' }, h('button', { onclick: () => set((entry.wager ?? 0) - 100), 'aria-label': `${t.name}, 100 less` }, '−100'), input,
+            h('button', { onclick: () => set((entry.wager ?? 0) + 100), 'aria-label': `${t.name}, 100 more` }, '+100'), h('button', { onclick: () => set(entry.max) }, 'All in')));
+      }));
+  }
+
+  const solution = h('ul', { class: 'key-list' }, final.solution.map((item, i) => h('li', { class: final.step === 'reveal' && i < final.shown ? 'done' : '' }, h('b', {}, item.letter), item.name, h('span', {}, item.date))));
+  if (final.step === 'order') {
+    return h('div', { class: 'entries' }, h('h1', {}, 'Oldest to newest'), solution,
+      final.entries.map((entry) => {
+        const t = team(entry.team);
+        const pick = (letter) => act('order', { team: t.id, letters: entry.order.includes(letter) ? entry.order.filter((l) => l !== letter) : [...entry.order, letter] });
+        return h('div', { class: 'entry', style: teamStyle(t) },
+          h('div', { class: 'line' }, t.name, h('span', { class: entry.ready ? 'good' : '' }, entry.ready ? 'Locked in' : entry.order.length === final.items.length ? 'All in order' : `${entry.order.length} of ${final.items.length}`)),
+          h('div', { class: 'tools order', style: { '--n': final.items.length } },
+            final.items.map(({ letter }) => h('button', { class: `pick ${entry.order.includes(letter) ? 'used' : ''}`, onclick: () => pick(letter) }, letter, entry.order.includes(letter) && h('sup', {}, entry.order.indexOf(letter) + 1))),
+            h('button', { onclick: () => act('order', { team: t.id, letters: [] }) }, 'Clear')));
+      }));
+  }
+  return h('div', { class: 'entries' }, h('h1', {}, 'The right order'), solution,
+    final.entries.map((entry) => {
+      const result = final.results.find((r) => r.team === entry.team);
+      return h('div', { class: 'entry', style: teamStyle(team(entry.team)) }, h('div', { class: 'line' }, team(entry.team).name,
+        h('span', {}, result ? `${result.correct} right, ${signed(result.points)}` : `Said ${entry.order.join(' ') || 'nothing'}, wagered ${rupees(entry.wager ?? 0)}`)));
+    }));
+}
+
+function finalDock(final) {
+  const go = (label) => main(label, () => act('finalNext'));
+  const names = (test) => final.entries.filter(test).map((entry) => team(entry.team).name).join(', ');
+  if (final.step === 'wager') {
+    const missing = names((entry) => entry.wager === null);
+    return [say(missing ? `No wager yet: ${missing}. That counts as zero.` : 'Every team has a wager.', missing ? undefined : 'var(--go)'), go('Close the wagers')];
+  }
+  if (final.step === 'order') {
+    const missing = names((entry) => entry.order.length < final.items.length);
+    return [say(missing ? `Still ordering: ${missing}` : 'Every team is done.', missing ? undefined : 'var(--go)'), go('Close the doors')];
+  }
+  if (final.shown < final.solution.length) return [say('Shown on the TV one at a time.'), go(`Show stop ${final.shown + 1}`)];
+  const waiting = view.teams.filter((t) => !final.results.some((r) => r.team === t.id));
+  if (waiting.length) return [say('Lowest score goes first.'), go(`Show ${waiting.reduce((low, t) => (t.score < low.score ? t : low)).name}'s result`)];
+  return [say('All results are in.', 'var(--go)'), go('Show the winner')];
+}
+
+// ---------------------------------------------------------------- sheets
+
+const sheet = $('#sheet');
+function openSheet(...children) {
+  sheet.replaceChildren(h('div', { class: 'stack' }, children, h('button', { onclick: () => sheet.close() }, 'Close')));
+  if (!sheet.open) sheet.showModal();
+}
+sheet.addEventListener('click', (event) => event.target === sheet && sheet.close());
+
+function editScore(id) {
+  const t = team(id);
+  let score = t.score;
+  const input = h('input', { value: String(score), inputmode: 'text', 'aria-label': `Score for ${t.name}` });
+  const save = h('button', { class: 'primary' });
+  const show = () => {
+    input.value = String(score);
+    save.textContent = `Set to ${rupees(score)}`;
+  };
+  input.addEventListener('input', () => {
+    const typed = Number(input.value.replace('−', '-').replace(/[^\d-]/g, ''));
+    if (Number.isSafeInteger(typed)) score = typed;
+    save.textContent = `Set to ${rupees(score)}`;
+  });
+  const commit = () => {
+    if (score !== t.score) act('score', { team: id, points: score });
+    sheet.close();
+  };
+  save.addEventListener('click', commit);
+  input.addEventListener('keydown', (event) => event.key === 'Enter' && commit());
+  show();
+  openSheet(h('h2', {}, `${t.name}: ${rupees(t.score)}`),
+    h('div', { class: 'row' }, [-500, -100, 100, 500].map((step) => h('button', { onclick: () => { score += step; show(); } }, signed(step).replace('₹', '')))), input, save);
+}
+
+function confirmNew() {
+  openSheet(h('h2', {}, 'Start a new game?'), h('p', {}, 'Scores and played clues are cleared. Team names stay. Undo brings this game back.'),
+    h('button', { class: 'danger', onclick: () => { act('newGame'); sheet.close(); } }, 'Start a new game'));
+}
+
+$('#menu').addEventListener('click', () => {
+  const link = view.hostLink;
+  openSheet(h('h2', {}, 'Host from your phone'),
+    link ? [h('p', { class: 'soft' }, 'Scan this with your own phone. Keep it off the TV: it opens the answers.'), qrSvg(link.qr)] : h('p', {}, 'No Wi-Fi found on this laptop.'),
+    addressPicker(), view.phase !== 'lobby' && h('button', { onclick: confirmNew }, 'Start a new game'));
+});
+
+// ---------------------------------------------------------------- top bar and keys
+
+$('#undo').addEventListener('click', (event) => {
+  if (!armed && event.detail > 0) return;
+  undo();
+});
+function undo() {
+  if (!view.undo) return;
+  armed = false;
+  setTimeout(() => { armed = true; }, GUARD);
+  act('undo', { entry: view.undo.id });
+}
+$('#mute').addEventListener('click', () => act('mute', { on: !view.muted }));
+
+let lastKey = { key: '', at: 0 };
+addEventListener('keydown', (event) => {
+  if (!view || sheet.open || event.repeat || event.target.tagName === 'INPUT') return;
+  const key = event.key.toLowerCase();
+  const isUndo = key === 'u' || (key === 'z' && (event.ctrlKey || event.metaKey));
+  if ((event.ctrlKey || event.metaKey || event.altKey) && !isUndo) return;
+  const button = document.querySelector(`[data-key="${CSS.escape(isUndo ? 'u' : key)}"]:not(:disabled)`);
+  if (key === ' ') event.preventDefault();
+  if (!button) return;
+  event.preventDefault();
+  // The same key twice in a blink is a slip, not two decisions.
+  const now = performance.now();
+  const slip = key === lastKey.key && now - lastKey.at < GUARD;
+  lastKey = { key, at: now };
+  if (!slip) button.click();
+});
+
+// With the TV page and this page on one laptop, it is easy to leave the keys in the wrong window.
+const keyboard = matchMedia('(hover: hover) and (pointer: fine)');
+const focusCheck = () => { $('#asleep').hidden = document.hasFocus() || !keyboard.matches; };
+addEventListener('focus', focusCheck);
+addEventListener('blur', () => setTimeout(focusCheck, 50));
+$('#asleep').addEventListener('click', focusCheck);
+document.addEventListener('click', (event) => event.target.closest?.('button')?.blur());

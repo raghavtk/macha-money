@@ -1,0 +1,59 @@
+/* The look, shared by all three screens.
+
+   Everything sits on a red city bus. Two materials carry the show:
+   paper asks (tickets, one colour per fare) and the LED board answers
+   (names, clocks, answers). Painted lettering is for things that never change. */
+
+@font-face { font-family: Anek; src: url(/fonts/anek-latin.woff2) format('woff2'); font-weight: 100 800; font-stretch: 75% 125%; font-display: block; unicode-range: U+0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2000-2044, U+20AC, U+2212; }
+@font-face { font-family: Anek; src: url(/fonts/anek-latin-ext.woff2) format('woff2'); font-weight: 100 800; font-stretch: 75% 125%; font-display: block; unicode-range: U+300-308, U+1E9E, U+20B9; }
+@font-face { font-family: Anek; src: url(/fonts/anek-kannada.woff2) format('woff2'); font-weight: 100 800; font-stretch: 75% 125%; font-display: block; unicode-range: U+964-965, U+C80-CFF; }
+@font-face { font-family: Baloo; src: url(/fonts/baloo-latin.woff2) format('woff2'); font-weight: 400 800; font-display: block; unicode-range: U+0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2000-2044, U+20AC, U+2212; }
+@font-face { font-family: Baloo; src: url(/fonts/baloo-latin-ext.woff2) format('woff2'); font-weight: 400 800; font-display: block; unicode-range: U+100-24F, U+300-309, U+20B9; }
+@font-face { font-family: Baloo; src: url(/fonts/baloo-kannada.woff2) format('woff2'); font-weight: 400 800; font-display: block; unicode-range: U+964-965, U+C80-CFF; }
+/* Pixel fonts for the LED board. The wide weight range stops browsers from faking a bold. */
+@font-face { font-family: Dots20; src: url(/fonts/jersey-20.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: Dots25; src: url(/fonts/jersey-25.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
+
+:root {
+  --bus: #a9141c;
+  --bus-deep: #7a0b13;
+  --bus-dark: #3a060a;
+  --cream: #ffeccb;
+  --mustard: #f3a712;
+  --ink: #221642;
+  --led: #ff9a2e;
+  --led-off: #0c0706;
+  --go: #35c46a;
+  --stop: #ff4a3d;
+
+  /* One paper per fare, lowest to highest. */
+  --paper-1: #c6e8cf;
+  --paper-2: #f9c3cb;
+  --paper-3: #fbe08a;
+  --paper-4: #b7dcf4;
+  --paper-5: #fdb487;
+
+  --marigold: #ffc21a;
+  --sky: #4aaeff;
+  --parrot: #3ccb6c;
+  --rani: #ff6fb1;
+  --jacaranda: #b694ff;
+  --jasmine: #f7efdc;
+
+  --text: Anek, 'Noto Sans Kannada', system-ui, sans-serif;
+  --paint: Baloo, 'Noto Sans Kannada', system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: var(--text); color: var(--cream); background: var(--bus-dark); -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+[hidden] { display: none !important; }
+
+.lost {
+  position: fixed; inset: auto 0 0; z-index: 100; padding: 14px 20px;
+  background: var(--mustard); color: #1c0d02; font-weight: 700; text-align: center; font-size: 20px;
+}

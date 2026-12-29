@@ -1,1 +1,30 @@
 <!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a0b12">
+<title>Host</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/host.css">
+</head>
+<body>
+<header class="top">
+  <button id="undo" class="undo" data-key="u"><span class="arrow" aria-hidden="true">↶</span><span class="what"></span><kbd>U</kbd></button>
+  <button id="mute" class="icon" data-key="m"></button>
+  <button id="menu" class="icon">More</button>
+</header>
+<div id="alerts"></div>
+<main id="main"></main>
+<aside id="side">
+  <div id="scores" class="scores"></div>
+  <div id="dock" class="dock"></div>
+</aside>
+<dialog id="sheet"></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<button id="asleep" class="asleep" hidden>The keys are off. Click here to turn them on.</button>
+<div class="lost" id="lost" hidden>Lost the laptop. Trying again…</div>
+<script type="module" src="/js/host.js"></script>
+</body>
+</html>

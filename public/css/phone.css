@@ -1,0 +1,86 @@
+/* The stop button. Each state is told apart by how bright the whole screen is
+   and by its shape, because it is read in a dark room at arm's length. */
+
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100dvh;
+  background: var(--bus-dark); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+button { border: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+.sign { grid-row: 1; background: #0c0706; padding: calc(6px + env(safe-area-inset-top)) 6px 6px; box-shadow: 0 3px 0 #1c1012, 0 5px 0 #ffffff24; z-index: 2; }
+.sign canvas { display: block; width: 100%; max-width: 560px; margin: 0 auto; }
+.me { grid-row: 2; display: flex; align-items: center; gap: 10px; padding: 14px 16px 6px; font-size: 20px; min-width: 0; z-index: 2; }
+.me b { font: 800 22px/1.1 var(--paint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me span { font-weight: 800; font-variant-numeric: tabular-nums; }
+.me button { margin-left: auto; flex: none; min-height: 40px; padding: 10px 14px 6px; border-radius: 20px; background: #0004; font-size: 15px; font-weight: 700; }
+main { grid-row: 3; position: relative; min-height: 0; overflow: auto; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); }
+
+/* Team picker */
+.pick { display: grid; gap: 14px; align-content: center; min-height: 100%; max-width: 480px; margin: 0 auto; }
+.pick h1 { font: 800 34px/1 var(--paint); padding-top: 10px; }
+.pick button { display: flex; align-items: center; justify-content: space-between; min-height: 92px; padding: 14px 22px 8px; border-radius: 18px; background: var(--c); color: #1a0c12; font: 800 30px/1 var(--paint); box-shadow: 0 6px 0 #0006; text-align: left; }
+.pick button:active { transform: translateY(5px); box-shadow: 0 1px 0 #0006; }
+.pick small { font: 600 16px/1 var(--text); white-space: nowrap; }
+.pick p { font-size: 17px; line-height: 1.3; color: #ffeccbcc; }
+
+/* The button. The whole area below the sign is the target. */
+.press { position: absolute; inset: 0; width: 100%; display: grid; place-items: center; background: none; padding: 0 0 env(safe-area-inset-bottom); }
+.knob { position: relative; width: min(86vw, 60dvh); aspect-ratio: 1; border-radius: 50%; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; font: 800 min(24vw, 17dvh)/.85 var(--text); font-stretch: 85%; padding-top: .16em; }
+.knob small { font: 700 21px/1.1 var(--text); padding: 0 12%; }
+
+/* Nothing to do: dark, flat, quiet */
+.s-wait .knob, .s-timeUp .knob { background: #521018; color: #ffeccb8c; font-size: min(11vw, 8dvh); line-height: 1; box-shadow: inset 0 0 0 8px #0003; padding-top: 0; }
+
+/* Live: the room lights up in your team's colour */
+.s-open { background: var(--c); }
+.s-open .me, .s-won .me { color: #1a0c12; }
+.s-open .knob { background: #c4161c; color: #fff; box-shadow: 0 min(5vw, 26px) 0 #7a0b13, 0 min(5vw, 26px) 0 10px #1a0c12, 0 0 0 10px #1a0c12; transform: translateY(-3%); }
+.s-open .press:active .knob, .s-open .sent .knob { transform: translateY(calc(-3% + min(4vw, 20px))); box-shadow: 0 6px 0 #7a0b13, 0 6px 0 10px #1a0c12, 0 0 0 10px #1a0c12; }
+
+/* You are in: the brightest thing in the room */
+.s-you, .s-yourTeam { background: #fff; }
+.s-you .me, .s-yourTeam .me { color: #1a0c12; }
+.s-you .me button, .s-yourTeam .me button, .s-open .me button, .s-won .me button { visibility: hidden; }
+.shout { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); }
+.shout strong { font: 800 min(29vw, 20dvh)/.82 var(--text); font-stretch: 80%; padding-top: .14em; overflow-wrap: anywhere; }
+.shout span { font: 700 25px/1.15 var(--text); max-width: 18em; text-wrap: balance; }
+.s-you .shout, .s-yourTeam .shout { color: #1a0c12; box-shadow: inset 0 0 0 16px var(--c); }
+.s-you .shout { animation: flash .5s steps(1) 1; }
+
+/* Too late: lights off, with the other team's colour at the edge */
+.s-late { background: #0a0507; }
+.s-late .shout { color: #a08a8f; box-shadow: inset 0 0 0 8px var(--by); } .s-late .shout strong { color: #cbb7bb; font-size: min(24vw, 17dvh); } .s-late .me { color: #a08a8f; }
+
+/* Locked out: hazard tape */
+.s-locked { background: repeating-linear-gradient(-45deg, #16080c 0 34px, #5e0c14 34px 68px); }
+.s-locked .shout strong { font-size: min(24vw, 17dvh); } .s-locked .shout { inset: 12% 14px 14%; background: #16080c; border: 6px solid var(--stop); border-radius: 24px; }
+
+.s-won { background: var(--c); } .s-won .shout { color: #1a0c12; }
+.s-finalWon, .s-champion { background: var(--c); } .s-finalWon .shout, .s-champion .shout, .s-finalWon .me, .s-champion .me { color: #1a0c12; }
+.s-finalLost .shout strong { color: var(--stop); }
+
+/* The final */
+.form { display: grid; gap: 14px; align-content: center; min-height: 100%; max-width: 480px; margin: 0 auto; }
+.form h1 { font: 800 27px/1.05 var(--text); }
+.amount { text-align: center; font: 800 min(24vw, 104px)/.9 var(--text); font-stretch: 82%; font-variant-numeric: tabular-nums; padding-top: 14px; color: var(--c); }
+.form p { text-align: center; font-size: 17px; color: #ffeccbb0; margin-top: -8px; }
+.s-wager .me button, .s-order .me button { visibility: hidden; }
+.form .row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.form button { min-height: 58px; border-radius: 14px; background: #6b1a24; font-weight: 800; font-size: 20px; padding: 12px 8px 7px; }
+.form .lock { min-height: 78px; font-size: 27px; background: var(--c); color: #1a0c12; box-shadow: 0 6px 0 #0006; } .form .lock:active { transform: translateY(5px); box-shadow: 0 1px 0 #0006; } .form .lock:disabled { opacity: .35; }
+input[type=range] { width: 100%; height: 52px; margin: 0; background: none; -webkit-appearance: none; appearance: none; touch-action: none; }
+input[type=range]::-webkit-slider-runnable-track { height: 16px; border-radius: 8px; background: #0c0706; }
+input[type=range]::-moz-range-track { height: 16px; border-radius: 8px; background: #0c0706; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 48px; height: 48px; margin-top: -16px; border: 0; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 6px var(--bus-dark); }
+input[type=range]::-moz-range-thumb { width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--c); }
+.stops { display: grid; gap: 9px; }
+.stops button { display: grid; grid-template-columns: 46px 1fr; align-items: center; gap: 12px; min-height: 62px; padding: 10px 14px 6px; text-align: left; font-size: 20px; line-height: 1.05; background: var(--cream); color: var(--ink); }
+.stops i { width: 44px; height: 44px; margin-top: -4px; border-radius: 50%; border: 4px solid #22164244; display: grid; place-items: center; font: 800 25px/1 var(--text); padding-top: 5px; }
+.stops .on i { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+.stops button:not(.on) { background: #ffeccbd0; }
+
+@keyframes flash { 0%, 60% { background: #fff; } 30% { background: var(--c); } }
+@media (max-height: 640px) { .form { gap: 9px; } .stops button { min-height: 52px; } .form .lock { min-height: 60px; } .pick button { min-height: 72px; } }
+@media (orientation: landscape) and (max-height: 500px) { .knob { width: 62dvh; } .shout strong { font-size: 24dvh !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }

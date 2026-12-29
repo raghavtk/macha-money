@@ -1,1 +1,22 @@
 <!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/tv.css">
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="body" id="body"></div>
+  <div class="teams" id="teams"></div>
+  <div class="sign" id="sign"><canvas id="led"></canvas></div>
+  <canvas class="confetti" id="confetti" width="1920" height="1080"></canvas>
+  <button class="unlock" id="unlock">Click for full screen and sound</button>
+</div>
+<div class="lost" id="lost" hidden>Lost the laptop. Trying again…</div>
+<script type="module" src="/js/tv.js"></script>
+</body>
+</html>
