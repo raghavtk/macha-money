@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadContent, parseContent } from '../src/content.js';
-import { setUp } from './helpers.js';
+import { setUp, startedGame } from './helpers.js';
 import { quiz } from './quiz.js';
 
 const problemsAfter = (edit) => {
@@ -38,6 +38,38 @@ test('a missing piece is reported by board, category and clue', () => {
   assert.match(problemsAfter((c) => { c.boards[0].categories[2].format = 'gossip'; }), /Gossip.*format.*gossip/);
   assert.match(problemsAfter((c) => { c.boards[0].categories[0].clues[1].points = 100; }), /Plain.*100/);
   assert.match(problemsAfter((c) => { c.final.correctNeeded = 9; }), /Final round.*correctNeeded/);
+});
+
+test('problems in rapid fire, the stand-in questions and the round order are spelled out', () => {
+  assert.match(problemsAfter((c) => { delete c.rapidFire.sets[1].questions[2].answer; }), /Rapid fire.*Envelope y.*question 3.*answer/);
+  assert.match(problemsAfter((c) => { c.rapidFire.secondsPerTeam = 'sixty'; }), /Rapid fire.*secondsPerTeam/);
+  assert.match(problemsAfter((c) => { c.final.alternates = [{ category: 'Maps', format: 'text', prompt: 'Where?' }]; }), /Final round.*alternate 1.*answer/);
+  assert.match(problemsAfter((c) => { c.roundOrder[1] = 'rapidd'; }), /Round order.*rapidd.*rapid,/);
+  assert.match(problemsAfter((c) => { c.roundOrder = ['last', 'one', 'two', 'rapid']; }), /Round order.*last.*last round/);
+});
+
+test('rapid fire and the round order are optional, and a round left out of the order is only a warning', () => {
+  const content = quiz();
+  delete content.rapidFire;
+  delete content.roundOrder;
+  assert.equal(parseContent(JSON.stringify(content)).ok, true);
+  const short = quiz();
+  short.roundOrder = ['one', 'last'];
+  const { ok, warnings } = parseContent(JSON.stringify(short));
+  assert.equal(ok, true);
+  assert.equal(warnings.filter((warning) => /not be played/.test(warning)).length, 2);
+});
+
+test('the rounds are offered in the order the file gives', async (t) => {
+  const content = quiz();
+  content.roundOrder = ['two', 'one', 'rapid', 'last'];
+  const { host } = await startedGame(t, { content });
+  assert.equal(host.view.board.name, 'Board 2');
+  assert.equal(host.view.rounds.next.name, 'Board 1');
+  await host.act('round', { to: host.view.rounds.next.id });
+  await host.act('round', { to: host.view.rounds.next.id });
+  assert.equal(host.view.phase, 'rapid');
+  assert.deepEqual([host.view.rounds.previous.name, host.view.rounds.next.name], ['Board 1', 'Last one']);
 });
 
 test('every problem is listed at once', () => {

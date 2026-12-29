@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import qrcode from 'qrcode-generator';
 import { WebSocketServer } from 'ws';
 import { loadContent } from './content.js';
-import { Refusal } from './game.js';
+import { Refusal } from './basics.js';
 import { isLoopback, lanAddresses } from './net.js';
 import { Session } from './session.js';
 import { FileStore } from './store.js';

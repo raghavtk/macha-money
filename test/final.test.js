@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scores, startedGame } from './helpers.js';
+import { quiz } from './quiz.js';
 
 /** Turns item names into the letters the screens use. */
 const letters = (view, names) => names.map((name) => view.final.items.find((item) => item.name === name).letter);
@@ -8,7 +9,7 @@ const letters = (view, names) => names.map((name) => view.final.items.find((item
 test('three in the right place wins the wager and two loses it', async (t) => {
   const { host, tv, phones } = await startedGame(t);
   for (const [team, points] of [['1', 1000], ['2', 800], ['3', 600]]) await host.act('score', { team, points });
-  await host.act('final');
+  await host.act('round', { to: 'last' });
 
   await phones[1].until((view) => view.state === 'wager');
   phones[1].send({ type: 'wager', amount: 500 });
@@ -48,7 +49,7 @@ test('three in the right place wins the wager and two loses it', async (t) => {
 test('a team in debt can still wager, and teams that say nothing risk nothing', async (t) => {
   const { host } = await startedGame(t);
   await host.act('score', { team: '1', points: -300 });
-  await host.act('final');
+  await host.act('round', { to: 'last' });
   host.send({ type: 'wager', team: '1', amount: 5000 });
   await host.until((view) => view.final.entries[0].wager !== null);
   assert.equal(host.view.final.entries[0].wager, 200, 'the biggest clue on the last board is worth 200');
@@ -61,7 +62,7 @@ test('a team in debt can still wager, and teams that say nothing risk nothing', 
 test('undoing out of a step keeps what the teams entered', async (t) => {
   const { host, phones } = await startedGame(t);
   await host.act('score', { team: '1', points: 400 });
-  await host.act('final');
+  await host.act('round', { to: 'last' });
   host.send({ type: 'wager', team: '1', amount: 400 });
   await host.until((view) => view.final.entries[0].wager === 400);
   await host.act('finalNext');
@@ -74,8 +75,88 @@ test('a tie has two winners', async (t) => {
   const { host, tv } = await startedGame(t);
   await host.act('score', { team: '1', points: 500 });
   await host.act('score', { team: '3', points: 500 });
-  await host.act('final');
+  await host.act('round', { to: 'last' });
   for (let i = 0; i < 11; i += 1) await host.act('finalNext');
   await tv.until((view) => view.phase === 'winner');
   assert.deepEqual(tv.view.standings.map(({ place }) => place), [1, 1, 3]);
+});
+
+/** The final with a plain question standing by, and a floor under the stakes. */
+function withStandIn() {
+  const content = quiz();
+  Object.assign(content.final, {
+    roundName: 'Stakes',
+    category: 'Animals',
+    minimumMaxStake: 1000,
+    alternates: [{ category: 'Capitals', format: 'text', prompt: 'Capital of Peru?', answer: 'hidden Lima', hostNote: 'hidden note' }],
+  });
+  return content;
+}
+
+test('teams see only the category before they stake, and a low score can still stake the minimum', async (t) => {
+  const { host, tv, phones } = await startedGame(t, { content: withStandIn() });
+  await host.act('score', { team: '1', points: 2500 });
+  await host.act('round', { to: 'last' });
+  await tv.until((view) => view.final?.step === 'pick');
+  assert.equal(phones[1].view.state, 'wait');
+  assert.deepEqual(host.view.final.choices.map(({ category }) => category), ['Animals', 'Capitals']);
+  assert.equal(tv.heard.includes('Animals'), false, 'the choice is the host\'s');
+
+  await host.act('finalPick', { index: 0 });
+  await phones[1].until((view) => view.state === 'wager');
+  await tv.until((view) => view.final.category === 'Animals');
+  for (const { heard } of [tv, ...Object.values(phones)]) {
+    for (const early of ['Last one', 'Put them in order', 'Ant', 'Capitals', 'Peru']) assert.equal(heard.includes(early), false, early);
+  }
+  assert.deepEqual(host.view.final.entries.map(({ max }) => max), [2500, 1000, 1000]);
+});
+
+test('with a plain question, teams type an answer and the host judges each one, lowest score first', async (t) => {
+  const { host, tv, phones } = await startedGame(t, { content: withStandIn() });
+  for (const [team, points] of [['1', 900], ['2', 700], ['3', 800]]) await host.act('score', { team, points });
+  await host.act('round', { to: 'last' });
+  await host.act('finalPick', { index: 1 });
+  for (const team of ['1', '2']) host.send({ type: 'wager', team, amount: 400 });
+  await host.until((view) => view.final.entries[1].wager === 400);
+  await host.act('finalNext');
+
+  await phones[1].until((view) => view.state === 'answer' && view.prompt === 'Capital of Peru?');
+  phones[1].send({ type: 'answer', text: '  Lima ' });
+  host.send({ type: 'answer', team: '2', text: 'Quito' });
+  await host.until((view) => view.final.entries[0].answer && view.final.entries[1].answer);
+  assert.equal(tv.heard.includes('Quito'), false, 'answers stay secret until the results');
+  assert.equal(phones[3].heard.includes('Quito'), false);
+
+  await host.act('finalNext');
+  await tv.until((view) => view.final.step === 'reveal');
+  for (const player of [tv, ...Object.values(phones)]) assert.equal(player.heard.includes('hidden'), false);
+  host.send({ type: 'finalJudge', rev: host.view.rev, right: true });
+  await host.until((_, { refusals }) => refusals.length === 1);
+  assert.match(host.refusals[0], /answer first/);
+
+  await host.act('finalNext');
+  await tv.until((view) => view.final.answer === 'hidden Lima');
+  await host.act('finalJudge', { right: false });
+  await tv.until((view) => view.final.results.length === 1);
+  assert.deepEqual(tv.view.final.results, [{ team: '2', won: false, points: -400, said: 'Quito' }]);
+  await host.act('finalJudge', { right: false });
+  await host.act('finalJudge', { right: true });
+  assert.deepEqual(scores(host.view), { 1: 1300, 2: 300, 3: 800 });
+
+  await host.undo();
+  assert.deepEqual(scores(host.view), { 1: 900, 2: 300, 3: 800 }, 'a wrong call can be taken back');
+  await host.act('finalJudge', { right: true });
+  await host.act('finalNext');
+  await phones[1].until((view) => view.state === 'champion');
+});
+
+test('changing the question after undo clears the stakes made on the old category', async (t) => {
+  const { host } = await startedGame(t, { content: withStandIn() });
+  await host.act('round', { to: 'last' });
+  await host.act('finalPick', { index: 0 });
+  host.send({ type: 'wager', team: '1', amount: 600 });
+  await host.until((view) => view.final.entries[0].wager === 600);
+  await host.undo();
+  await host.act('finalPick', { index: 1 });
+  assert.equal(host.view.final.entries[0].wager, null);
 });

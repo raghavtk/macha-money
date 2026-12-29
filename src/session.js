@@ -3,11 +3,14 @@
 // undo is a matter of putting an old one back.
 
 import { randomBytes } from 'node:crypto';
-import { COLOURS, MAX_NAME, Refusal, apply, createGame, defaultTeams, maxWager, paused, running, teamOf } from './game.js';
+import { Refusal, paused, running, teamOf, timerOf, withTimer } from './basics.js';
+import { COLOURS, MAX_NAME, apply, createGame, defaultTeams } from './game.js';
+import { maxWager } from './stakes.js';
 import { fromLetters } from './views.js';
 
 const HISTORY_LIMIT = 80;
-const freshDrafts = () => ({ wagers: {}, orders: {}, ready: {} });
+const MAX_ANSWER = 60;
+const freshDrafts = () => ({ wagers: {}, orders: {}, answers: {}, ready: {} });
 
 export class Session {
   /** `store` has load() and save(). `clock` is swapped out in tests. */
@@ -33,9 +36,11 @@ export class Session {
     this.history = saved?.history ?? [];
     this.drafts = saved?.drafts ?? freshDrafts();
 
-    // A timer that was running when the laptop stopped picks up where it was.
-    if (saved && this.game.clue?.timer?.endsAt) {
-      this.game = withTimer(this.game, (timer) => running(paused(timer, saved.savedAt), this.clock()));
+    // A clue's timer picks up where it was when the laptop stopped. A rapid fire
+    // clock waits for the host, because the team cannot play until the screens are back.
+    if (saved && timerOf(this.game)?.endsAt) {
+      this.game = withTimer(this.game, (timer) => paused(timer, saved.savedAt));
+      if (this.game.clue) this.game = withTimer(this.game, (timer) => running(timer, this.clock()));
     }
     this.watchTimer();
     // The host key has to survive a restart, even one before the first move.
@@ -61,9 +66,11 @@ export class Session {
       case 'team': this.editTeam(message); break;
       case 'wager': this.setWager(message.team, message.amount); break;
       case 'order': this.setOrder(message.team, message.letters); break;
+      case 'answer': this.setAnswer(message.team, message.text); break;
       case 'ready': this.setReady(message.team, message.on); break;
       // These say exactly what they change, so they are safe on a slightly old screen.
-      case 'score': return this.act(message);
+      case 'score':
+      case 'rapidMark': return this.act(message);
       default:
         // Everything else acts on what the host was looking at. If a buzz landed
         // a moment before the tap, the tap was meant for a screen that is gone.
@@ -85,11 +92,19 @@ export class Session {
     };
     const { game, label, cue } = apply(this.game, action, env);
 
-    if (action.type !== 'timeUp') {
-      this.history.push({ id: env.nextId(), type: action.type, label, game: withTimer(this.game, (timer) => paused(timer, now), true), drafts: this.drafts });
+    if (label) {
+      this.history.push({
+        id: env.nextId(),
+        type: action.type,
+        label,
+        game: withTimer(this.game, (timer) => paused(timer, now)),
+        ran: Boolean(timerOf(this.game)?.endsAt),
+        drafts: this.drafts,
+      });
       if (this.history.length > HISTORY_LIMIT) this.history.shift();
     }
-    if (['final', 'newGame'].includes(action.type)) this.drafts = freshDrafts();
+    // Stakes belong to one category, so a new question starts with none.
+    if (['round', 'finalPick', 'newGame'].includes(action.type)) this.drafts = freshDrafts();
     if (action.type === 'finalNext') this.drafts = { ...this.drafts, ready: {} };
     this.game = game;
     this.rev += 1;
@@ -110,14 +125,17 @@ export class Session {
       const current = names.get(team.id);
       return current ? { ...team, name: current.name, colour: current.colour } : team;
     });
+    // After the bell, going back into a rapid fire turn leaves its clock stopped
+    // until the host says go. Mid-turn it runs on, because the team is still playing.
+    const runOn = entry.ran && (Boolean(entry.game.clue) || Boolean(timerOf(this.game)?.endsAt));
     this.game = { ...entry.game, teams };
+    if (runOn) this.game = withTimer(this.game, (timer) => running(timer, now));
     if (entry.type === 'newGame') this.drafts = entry.drafts;
     if (this.game.phase === 'final') this.drafts = { ...this.drafts, ready: {} };
 
     if (this.game.clue) {
       // A new round number makes phones that still show the old screen harmless.
       this.game = { ...this.game, clue: { ...this.game.clue, round: (this.counter += 1) } };
-      this.game = withTimer(this.game, (timer) => (timer.wasRunning ? running(timer, now) : timer));
     }
     this.rev += 1;
     this.cue = { kind: 'undo', id: (this.counter += 1) };
@@ -162,17 +180,18 @@ export class Session {
         return this.act({ type: 'buzz', team: client.team, client: client.id, round: message.round });
       case 'wager': this.setWager(client.team, message.amount); break;
       case 'order': this.setOrder(client.team, message.letters); break;
+      case 'answer': this.setAnswer(client.team, message.text); break;
       case 'ready': this.setReady(client.team, message.on); break;
       default: throw new Refusal('Unknown request.');
     }
     return this.changed();
   }
 
-  // -------------------------------------------------------------- the final
+  // -------------------------------------------------------------- the stakes round
 
   setWager(team, amount) {
     this.inStep('wager', team);
-    if (!Number.isFinite(amount)) throw new Refusal('A wager should be a number.');
+    if (!Number.isFinite(amount)) throw new Refusal('A stake should be a number.');
     const wager = Math.min(Math.max(0, Math.round(amount)), maxWager(this.game, this.content, team));
     this.drafts = { ...this.drafts, wagers: { ...this.drafts.wagers, [team]: wager }, ready: { ...this.drafts.ready, [team]: false } };
   }
@@ -185,9 +204,15 @@ export class Session {
     this.drafts = { ...this.drafts, orders: { ...this.drafts.orders, [team]: order }, ready: { ...this.drafts.ready, [team]: false } };
   }
 
+  setAnswer(team, text) {
+    this.inStep('answer', team);
+    const answer = String(text ?? '').replace(/\s+/g, ' ').trimStart().slice(0, MAX_ANSWER);
+    this.drafts = { ...this.drafts, answers: { ...this.drafts.answers, [team]: answer }, ready: { ...this.drafts.ready, [team]: false } };
+  }
+
   setReady(team, on) {
     teamOf(this.game, team);
-    if (!['wager', 'order'].includes(this.game.final?.step)) throw new Refusal('There is nothing to lock in.');
+    if (!['wager', 'order', 'answer'].includes(this.game.final?.step)) throw new Refusal('There is nothing to lock in.');
     this.drafts = { ...this.drafts, ready: { ...this.drafts.ready, [team]: Boolean(on) } };
   }
 
@@ -206,13 +231,13 @@ export class Session {
 
   save() {
     const { hostKey, muted, address, counter, rev, cue, game, history, drafts } = this;
-    this.store.save({ version: 1, savedAt: this.clock(), hostKey, muted, address, counter, rev, cue, game, history, drafts });
+    this.store.save({ version: 2, savedAt: this.clock(), hostKey, muted, address, counter, rev, cue, game, history, drafts });
   }
 
-  /** Ends the clue's timer on time, and saves each second so a crash loses at most one. */
+  /** Ends a running timer on time, and saves each second so a crash loses at most one. */
   watchTimer() {
     clearTimeout(this.timeout);
-    const endsAt = this.game.clue?.timer?.endsAt;
+    const endsAt = timerOf(this.game)?.endsAt;
     if (!endsAt) return;
     const left = endsAt - this.clock();
     this.timeout = setTimeout(() => {
@@ -229,10 +254,4 @@ export class Session {
     clearTimeout(this.timeout);
     this.save();
   }
-}
-
-function withTimer(game, change, remember = false) {
-  if (!game.clue?.timer) return game;
-  const timer = change(game.clue.timer);
-  return { ...game, clue: { ...game.clue, timer: remember ? { ...timer, wasRunning: Boolean(game.clue.timer.endsAt) } : timer } };
 }

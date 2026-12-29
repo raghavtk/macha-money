@@ -21,7 +21,7 @@ export class FileStore {
     }
     try {
       const saved = JSON.parse(raw);
-      if (saved.version !== 1 || !saved.game) throw new Error('unknown version');
+      if (saved.version !== 2 || !saved.game) throw new Error('unknown version');
       return saved;
     } catch {
       const aside = this.file.replace('.json', `.unreadable-${Date.now()}.json`);

@@ -3,6 +3,7 @@
 // reported in words that point at a board, a category and a clue.
 
 import { readFileSync } from 'node:fs';
+import { knownRounds } from './rounds.js';
 
 const FORMATS = {
   text: {},
@@ -50,7 +51,10 @@ export function parseContent(raw) {
   } else {
     data.boards.forEach((board, i) => checkBoard(board, i, { problems, warnings, categoryIds }));
   }
+  if (data.rapidFire !== undefined) checkRapidFire(data.rapidFire, say('Rapid fire'), warnings);
   checkFinal(data.final, say('Final round'));
+  // The order can only be checked once the rounds themselves make sense.
+  if (!problems.length && data.roundOrder !== undefined) checkOrder(data, say('Round order'), warnings);
 
   if (problems.length) return { ok: false, problems, warnings };
   return { ok: true, content: data, warnings };
@@ -180,19 +184,82 @@ function checkWord(clue, say) {
   }
 }
 
+function checkRapidFire(rapid, say, warnings) {
+  if (!isObject(rapid)) return say('"rapidFire" should be an object.');
+  if (!isText(rapid.title)) say('"title" is missing.');
+  if (!isPositive(rapid.secondsPerTeam)) say('"secondsPerTeam" should be a number above 0.');
+  if (!isPositive(rapid.pointsPerAnswer)) say('"pointsPerAnswer" should be a number above 0.');
+  if (!Array.isArray(rapid.sets) || rapid.sets.length === 0) return say('"sets" needs at least one envelope.');
+
+  const ids = new Set();
+  rapid.sets.forEach((set, i) => {
+    const name = isText(set?.title) ? `"${set.title}"` : `envelope ${i + 1}`;
+    if (!isObject(set)) return say(`${name} should be an object.`);
+    if (!isText(set.title)) say(`${name} has no "title".`);
+    if (!isText(set.id)) say(`${name} has no "id". Each envelope needs its own.`);
+    else if (ids.has(set.id)) say(`${name} has the id "${set.id}", which another envelope uses too.`);
+    ids.add(set.id);
+    if (!Array.isArray(set.questions) || set.questions.length === 0) return say(`${name} has no "questions".`);
+    set.questions.forEach((question, n) => {
+      if (!isText(question?.prompt)) say(`${name}, question ${n + 1}: "prompt" is missing.`);
+      if (!isText(question?.answer)) say(`${name}, question ${n + 1}: "answer" is missing.`);
+      if (question?.hostNote !== undefined && !isText(question.hostNote)) say(`${name}, question ${n + 1}: "hostNote" should be text.`);
+    });
+  });
+  if (rapid.sets.length < 4) warnings.push(`Rapid fire: there are only ${rapid.sets.length} envelopes, so with more teams than that somebody misses out.`);
+}
+
 function checkFinal(final, say) {
   if (!isObject(final)) return say('"final" is missing.');
   if (!isText(final.title)) say('"title" is missing.');
-  if (final.format !== 'order') say(`"format" is "${final.format}". It should be order.`);
-  const items = final.itemsOldestFirst;
+  if (final.minimumMaxStake !== undefined && !isPositive(final.minimumMaxStake)) say('"minimumMaxStake" should be a number above 0.');
+  checkStakesQuestion(final, say);
+  if (final.alternates === undefined) return;
+  if (!Array.isArray(final.alternates)) return say('"alternates" should be a list.');
+  final.alternates.forEach((question, i) => {
+    const where = (what) => say(`alternate ${i + 1}: ${what}`);
+    if (!isObject(question)) return where('this should be an object.');
+    if (!isText(question.category)) where('"category" is missing. It is all the teams see before they stake.');
+    checkStakesQuestion(question, where);
+  });
+}
+
+function checkStakesQuestion(question, say) {
+  for (const key of ['category', 'hostNote']) {
+    if (question[key] !== undefined && !isText(question[key])) say(`"${key}" should be text.`);
+  }
+  if (question.format === 'text') {
+    if (!isText(question.prompt)) say('"prompt" is missing.');
+    if (!isText(question.answer)) say('"answer" is missing.');
+    return;
+  }
+  if (question.format !== 'order') return say(`"format" is "${question.format}". It should be order or text.`);
+  const items = question.itemsOldestFirst;
   if (!Array.isArray(items) || items.length < 3) return say('"itemsOldestFirst" needs at least 3 items, oldest first.');
   items.forEach((item, i) => {
     if (!isText(item?.name)) say(`item ${i + 1} has no "name".`);
     if (!isText(item?.date)) say(`item ${i + 1} (${item?.name ?? 'no name'}) has no "date".`);
   });
-  const needed = final.correctNeeded;
+  const needed = question.correctNeeded;
   if (!Number.isInteger(needed) || needed < 1 || needed > items.length) {
     say(`"correctNeeded" should be a whole number from 1 to ${items.length}.`);
+  }
+}
+
+function checkOrder(data, say, warnings) {
+  const known = knownRounds(data);
+  const order = data.roundOrder;
+  if (!Array.isArray(order)) return say('"roundOrder" should be a list of ids.');
+  const ids = known.map((round) => round.id);
+  for (const id of new Set(ids.filter((each, i) => ids.indexOf(each) !== i))) say(`two rounds have the id "${id}".`);
+  order.forEach((id, i) => {
+    if (!ids.includes(id)) say(`"${id}" is not the id of a round. The rounds are ${ids.join(', ')}.`);
+    else if (order.indexOf(id) !== i) say(`"${id}" is listed twice.`);
+  });
+  const last = known.find((round) => round.kind === 'final');
+  if (order.at(-1) !== last.id) say(`"${last.id}" has to be the last round, because the winner comes right after it.`);
+  for (const round of known) {
+    if (round !== last && !order.includes(round.id)) warnings.push(`Round order: "${round.id}" is not in the list, so it will not be played.`);
   }
 }
 

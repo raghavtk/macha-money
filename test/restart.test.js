@@ -34,7 +34,7 @@ test('restarting the server in the middle of a steal brings back every screen as
 
 test('a running clock carries on from where it stopped', async (t) => {
   const { world, host } = await startedGame(t);
-  await host.act('board', { to: 1 });
+  await host.act('round', { to: 'two' });
   await host.open('timed', 100);
   await world.restart();
   const { now, clue } = (await world.connect('tv')).view;

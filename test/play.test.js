@@ -162,7 +162,7 @@ test('the spare replaces the clue for the same points and can be used once', asy
 
 test('the punchline bonus goes to one team, on top of the clue', async (t) => {
   const { host } = await startedGame(t);
-  await host.act('board', { to: 1 });
+  await host.act('round', { to: 'two' });
   await host.open('hidden-id-gives-it-away', 200);
   await host.act('buzz', { team: '1' });
   await host.act('right');
@@ -177,7 +177,7 @@ test('when the time runs out the phones close, and the host can still accept an 
   const content = quiz();
   content.boards[1].categories[2].timerSeconds = 0.2;
   const { host, tv, phones } = await startedGame(t, { content });
-  await host.act('board', { to: 1 });
+  await host.act('round', { to: 'two' });
   await host.open('timed', 100);
   const { round } = await phones[1].until((view) => view.state === 'open');
   await phones[1].until((view) => view.state === 'timeUp');
@@ -191,7 +191,7 @@ test('when the time runs out the phones close, and the host can still accept an 
 
 test('the clock stops while a team answers', async (t) => {
   const { host, tv } = await startedGame(t);
-  await host.act('board', { to: 1 });
+  await host.act('round', { to: 'two' });
   await host.open('timed', 100);
   await tv.until((view) => view.clue?.timer?.endsAt);
   await host.act('buzz', { team: '1' });

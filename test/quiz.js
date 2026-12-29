@@ -94,6 +94,20 @@ export function quiz() {
         ],
       },
     ],
+    roundOrder: ['one', 'rapid', 'two', 'last'],
+    rapidFire: {
+      id: 'rapid',
+      title: 'Quick ones',
+      rule: 'Answer as many as you can.',
+      hostRule: 'hidden rule for the host',
+      secondsPerTeam: 60,
+      pointsPerAnswer: 100,
+      sets: ['x', 'y', 'z', 'w'].map((id) => ({
+        id,
+        title: `Envelope ${id}`,
+        questions: [1, 2, 3].map((n) => ({ prompt: `Quick ${id}${n}`, answer: `hidden quick answer ${id}${n}` })),
+      })),
+    },
     final: {
       id: 'last',
       title: 'Last one',

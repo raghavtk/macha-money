@@ -11,7 +11,7 @@ test('no format sends its answer, script, hint or secret title to the TV or phon
   const players = [tv, ...Object.values(phones)];
 
   for (const [index, columns] of [host.view.board.columns, null].entries()) {
-    if (index === 1) await host.act('board', { to: 1 });
+    if (index === 1) await host.act('round', { to: 'two' });
     for (const { id } of columns ?? host.view.board.columns) {
       await host.open(id, 100);
       const { prompt } = host.view.clue;
@@ -29,7 +29,7 @@ test('no format sends its answer, script, hint or secret title to the TV or phon
 
 test('the meaning, the hint, the answer and the punchline each arrive only when shown', async (t) => {
   const { host, tv, phones } = await startedGame(t);
-  await host.act('board', { to: 1 });
+  await host.act('round', { to: 'two' });
 
   await host.open('words', 100);
   await host.act('show', { what: 'meaning' });
@@ -55,7 +55,7 @@ test('the meaning, the hint, the answer and the punchline each arrive only when 
 
 test('the final keeps dates, the right order and other teams\' wagers off the TV and phones', async (t) => {
   const { host, tv, phones } = await startedGame(t);
-  await host.act('final');
+  await host.act('round', { to: 'last' });
   await phones[1].until((view) => view.state === 'wager');
   phones[1].send({ type: 'wager', amount: 137 });
   await phones[1].until((view) => view.wager === 137);
