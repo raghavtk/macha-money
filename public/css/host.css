@@ -42,7 +42,8 @@ kbd { display: none; min-width: 26px; padding: 5px 6px 2px; border-radius: 6px; 
 .dock .main { min-height: 76px; font-size: 25px; font-weight: 800; background: var(--mustard); color: #1c0d02; display: flex; align-items: center; justify-content: center; gap: 12px; }
 .dock .right { background: var(--go); color: #04230f; min-height: 104px; flex-direction: column; gap: 2px; }
 .dock .wrong { background: var(--stop); color: #2c0402; min-height: 104px; flex-direction: column; gap: 2px; }
-.dock .right small, .dock .wrong small { font-size: 18px; font-weight: 700; }
+.dock .pass { background: #e9dcc6; color: #22120a; min-height: 104px; flex-direction: column; gap: 2px; }
+.dock .right small, .dock .wrong small, .dock .pass small { font-size: 18px; font-weight: 700; }
 .dock .teams { container-type: inline-size; }
 /* The longest word sets the size, so a name never breaks in the middle. */
 .dock .team { --size: 17px; min-height: 74px; background: var(--c); color: #1a0c12; font-size: min(var(--size), (100cqw / var(--n) - 15px) / (var(--letters) * .475)); font-weight: 800; font-stretch: 80%; overflow-wrap: anywhere; display: grid; place-content: center; justify-items: center; gap: 5px; padding: 10px 4px 6px; }
@@ -137,7 +138,7 @@ dialog .soft { color: var(--soft); font-size: 17px; overflow-wrap: anywhere; }
 /* On a phone, seven categories should fit without scrolling. */
 @media (max-width: 939px) {
   .waiting .scores { display: none; }
-  .dock .main { min-height: 62px; } .dock .right, .dock .wrong { min-height: 104px; }
+  .dock .main { min-height: 62px; } .dock .right, .dock .wrong, .dock .pass { min-height: 104px; }
   .dock .team { min-height: 60px; }
   .script { font-size: 21px; gap: 9px; padding: 12px 14px; } .answer { padding: 11px 16px 7px; } .answer strong { font-size: 32px; } .clue { gap: 11px; }
   .where { margin-bottom: 6px; } .where h1 { font-size: 17px; color: var(--soft); } .where button { min-height: 36px; padding: 8px 12px 4px; font-size: 15px; }

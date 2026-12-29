@@ -190,7 +190,7 @@ function rapidMessage({ title, next, turn }) {
   }
   const who = team(turn.team);
   if (turn.step === 'ready') return { rows: HALF, enter: 'wipe', lines: [{ text: who.name, colour: hexOf(who) }, { text: 'GET READY', size: 'small' }] };
-  if (turn.step === 'over') return strip([{ text: who.name, colour: hexOf(who) }, null, { text: signed(turn.points), colour: '#5be08a' }]);
+  if (turn.step === 'over') return strip([{ text: `${turn.right} RIGHT`, colour: hexOf(who) }, null, { text: signed(turn.points), colour: '#5be08a' }]);
   const { cell, bar } = clock(turn.timer);
   return strip([cell, { text: turn.timer.endsAt ? 'NON-STOP' : 'HOLD ON', colour: '#ffffff' }, { text: `${turn.right} RIGHT`, colour: hexOf(who) }], { enter: 'cut', bar });
 }
@@ -530,10 +530,10 @@ const LATE = {
 
 // ---------------------------------------------------------------- rapid fire
 
-const MARKS = { right: 'M4 13l5.500 5.500L20 7', miss: 'M6 6l12 12M18 6L6 18' };
-const mark = (kind) => h('svg', { viewBox: '0 0 24 24', class: `mark-${kind}`, role: 'img', 'aria-label': kind === 'right' ? 'Right' : 'Not right' },
+const MARKS = { right: 'M4 13l5.500 5.500L20 7', wrong: 'M6 6l12 12M18 6L6 18', pass: 'M5 12h14' };
+const MARK_NAMES = { right: 'Right', wrong: 'Wrong', pass: 'Passed' };
+const mark = (kind) => h('svg', { viewBox: '0 0 24 24', class: `mark-${kind}`, role: 'img', 'aria-label': MARK_NAMES[kind] },
   h('path', { svg: true, d: MARKS[kind], fill: 'none', stroke: 'currentColor', 'stroke-width': 3.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-const verdict = (right) => (right ? 'right' : 'miss');
 
 const RAPID = {
   pick: {
@@ -564,7 +564,7 @@ const RAPID = {
       const at = turn.marks.length;
       const ask = $('.ask', el);
       el.querySelectorAll('.coupon').forEach((coupon, i) => {
-        const state = i < at ? verdict(turn.marks[i]) : i === at ? 'now' : '';
+        const state = turn.marks[i] ?? (i === at ? 'now' : '');
         if (coupon.dataset.state === state) return;
         coupon.dataset.state = state;
         coupon.replaceChildren(i < at ? mark(state) : String(i + 1));
@@ -586,8 +586,8 @@ const RAPID = {
       if (list.dataset.now === key) return;
       list.classList.toggle('settled', Boolean(list.dataset.now));
       list.dataset.now = key;
-      list.replaceChildren(...turn.heard.map(({ prompt, answer }, i) => h('li', { class: `heard paper ${verdict(turn.marks[i])}`, style: { '--n': i, '--c': colourOf(team(turn.team)) } },
-        h('div', { class: 'tick' }, mark(verdict(turn.marks[i]))), h('div', {}, h('p', {}, prompt), h('strong', {}, answer)))));
+      list.replaceChildren(...turn.heard.map(({ prompt, answer }, i) => h('li', { class: 'heard paper', data: { mark: turn.marks[i] ?? '' }, style: { '--n': i, '--c': colourOf(team(turn.team)) } },
+        h('div', { class: 'tick' }, turn.marks[i] ? mark(turn.marks[i]) : ''), h('div', {}, h('p', {}, prompt), h('strong', {}, answer)))));
       list.querySelectorAll('strong, p').forEach((text) => {
         const largest = text.tagName === 'P' ? 32 : 52;
         for (let size = largest; size > 22 && text.scrollWidth > text.clientWidth; size -= 1) text.style.fontSize = `${size}px`;
@@ -660,7 +660,7 @@ const FINAL = {
       while (list.children.length > final.results.length) list.lastChild.remove();
       for (const result of final.results.slice(list.children.length)) {
         const who = team(result.team);
-        list.append(h('div', { class: 'result', style: { '--c': colourOf(who) } }, who.name, h('em', {}, final.format === 'order' ? `${result.correct} of ${final.toShow} right` : result.said ? `“${result.said}”` : 'No answer'), h('b', {}, signed(result.points))));
+        list.append(h('div', { class: 'result', style: { '--c': colourOf(who) } }, who.name, h('em', {}, final.format === 'order' ? `${result.correct} of ${final.toShow} right` : result.said ? `“${result.said}”` : ''), h('b', {}, signed(result.points))));
       }
     },
   },

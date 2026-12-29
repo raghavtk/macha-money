@@ -122,7 +122,8 @@ export class Led {
         if (line.cells) {
           // Left, centre and right on one row, like a route number and its stop.
           const [left, centre, right] = line.cells.map((cell) => (cell ? measure(ctx, cell.text, smallFont()) : 0));
-          const tight = centre / 2 + Math.max(left, right) + 12 > cols / 2;
+          const needed = centre ? centre + 2 * Math.max(left, right) + 24 : left + right + 20;
+          const tight = needed > cols;
           line.cells.forEach((cell, i) => {
             const align = ['left', 'center', 'right'][i];
             const font = tight ? `800 condensed 17px ${FONTS}` : smallFont();

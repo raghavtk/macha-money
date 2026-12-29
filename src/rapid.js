@@ -20,7 +20,11 @@ export const asked = ({ step, marks, questions, heard }) => {
   return step === 'over' ? heard : Math.min(marks.length + 1, questions.length);
 };
 
-export const rightCount = (turn) => turn.marks.filter(Boolean).length;
+/** What the host can say about a question. Only a right answer moves points. */
+const MARKS = { right: 'right', wrong: 'wrong', pass: 'passed' };
+const CUES = { right: 'rapidRight', wrong: 'rapidWrong', pass: 'rapidPass' };
+
+export const rightCount = (turn) => turn.marks.filter((mark) => mark === 'right').length;
 
 const withTurn = (game, changes) => ({ ...game, rapid: { ...game.rapid, turn: { ...game.rapid.turn, ...changes } } });
 
@@ -87,17 +91,18 @@ export const rapidActions = {
    * Marks one question. The one being asked moves the team on to the next.
    * An earlier one, or any after the bell, is a correction and only moves points.
    */
-  rapidMark(game, { turn: turnId, question, right }, env) {
+  rapidMark(game, { turn: turnId, question, mark }, env) {
     const turn = turnOf(game);
+    if (!Object.hasOwn(MARKS, mark)) refuse('Mark it right, wrong or pass.');
     if (turnId !== turn.id) refuse('That envelope is closed.');
     if (!Number.isInteger(question) || question < 0 || question >= asked(turn)) refuse('That question has not been asked.');
     const isNew = question === turn.marks.length;
     if (!isNew && question > turn.marks.length) refuse('Mark the questions in order.');
-    if (turn.marks[question] === Boolean(right)) refuse('That is how it is marked already.');
+    if (turn.marks[question] === mark) refuse('That is how it is marked already.');
 
     const marks = [...turn.marks];
-    marks[question] = Boolean(right);
-    const change = (Number(marks[question]) - Number(turn.marks[question] ?? false)) * turn.points;
+    marks[question] = mark;
+    const change = (rightCount({ marks }) - rightCount(turn)) * turn.points;
     const finished = turn.step === 'running' && marks.length === turn.questions.length;
     const { name } = teamOf(game, turn.team);
     const live = isNew && turn.step === 'running';
@@ -107,8 +112,8 @@ export const rapidActions = {
         turn.team,
         change,
       ),
-      label: `${name}, question ${question + 1} ${right ? 'right' : 'not right'}`,
-      cue: live ? { kind: right ? 'rapidRight' : 'rapidMiss', team: turn.team } : { kind: 'score', team: turn.team },
+      label: `${name}, question ${question + 1} ${MARKS[mark]}`,
+      cue: live ? { kind: CUES[mark], team: turn.team } : { kind: 'score', team: turn.team },
     };
   },
 

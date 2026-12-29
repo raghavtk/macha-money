@@ -187,7 +187,8 @@ body.idle { cursor: none; }
 .coupon svg { width: 60px; height: 60px; margin-top: -8px; }
 .coupon[data-state=now] { background: var(--ink); color: var(--cream); }
 .coupon[data-state=right] { background: var(--c); color: var(--ink); box-shadow: inset 0 0 0 5px var(--ink); animation: pop-in .14s both; }
-.coupon[data-state=miss] { color: #a9141c; background: #22164212; }
+.coupon[data-state=wrong] { color: #a9141c; background: #22164212; }
+.coupon[data-state=pass] { color: #221642aa; background: #22164212; }
 
 .tally { position: absolute; left: 60px; right: 60px; top: 178px; bottom: 214px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); grid-auto-columns: minmax(0, 1fr); gap: 12px 24px; }
 .heard { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 22px; padding: 8px 26px 4px 18px; border-radius: 12px; color: var(--ink); --paper: #fff6e4; animation: pop-in .16s calc(var(--n) * 40ms) backwards; }
@@ -195,7 +196,7 @@ body.idle { cursor: none; }
 .heard p { font: 600 32px/1.1 var(--text); font-stretch: 88%; white-space: nowrap; overflow: hidden; }
 .heard strong { display: block; font: 800 52px/1.05 var(--text); font-stretch: 90%; white-space: nowrap; overflow: hidden; }
 .heard .tick { width: 84px; height: 84px; margin-top: -4px; border-radius: 50%; display: grid; place-items: center; background: var(--c); box-shadow: inset 0 0 0 5px var(--ink); } .heard .tick svg { width: 58px; }
-.heard.miss { --paper: #cdbfae; } .heard.miss .tick { background: none; box-shadow: none; color: #a9141c; }
+.heard:not([data-mark=right]) { --paper: #cdbfae; } .heard:not([data-mark=right]) .tick { background: none; box-shadow: none; color: #221642aa; } .heard[data-mark=wrong] .tick { color: #a9141c; }
 
 /* Final */
 .final { padding: 172px 90px 200px; }

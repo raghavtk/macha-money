@@ -249,7 +249,7 @@ export class Session {
 
   save() {
     const { hostKey, muted, address, counter, rev, cue, game, history, drafts } = this;
-    this.store.save({ version: 2, savedAt: this.clock(), hostKey, muted, address, counter, rev, cue, game, history, drafts });
+    this.store.save({ version: 3, savedAt: this.clock(), hostKey, muted, address, counter, rev, cue, game, history, drafts });
   }
 
   /** Ends a running timer on time, and saves each second so a crash loses at most one. */

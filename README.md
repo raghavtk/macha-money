@@ -47,6 +47,7 @@ You can play the whole game without phones. Teams shout or raise a hand, and you
 | --- | --- |
 | `1` to `4` | That team buzzed first |
 | `R` / `W` | Right / Wrong |
+| `P` | Pass, in Rapid Fire |
 | `Space` | The big yellow button |
 | `U` | Undo |
 | `M` | Sound on or off |

@@ -308,7 +308,8 @@ function clueDock(clue) {
 
 // ---------------------------------------------------------------- rapid fire
 
-const tick = (right) => h('span', { class: `tick ${right ? 'yes' : ''}` }, right ? 'Right' : 'Not right');
+const TICKS = { right: 'Right', wrong: 'Wrong', pass: 'Passed' };
+const tick = (mark) => h('span', { class: `tick ${mark === 'right' ? 'yes' : ''}` }, TICKS[mark]);
 
 function rapidNotes(rapid) {
   const { turn } = rapid;
@@ -327,10 +328,10 @@ function rapidNotes(rapid) {
 
   const who = team(turn.team);
   if (turn.step === 'over') {
-    const toggle = (question) => act('rapidMark', { turn: turn.id, question, right: !turn.marks[question] });
+    const toggle = (question) => act('rapidMark', { turn: turn.id, question, mark: turn.marks[question] === 'right' ? 'wrong' : 'right' });
     return h('div', { class: 'entries' }, h('h1', {}, `${turn.right} right, ${signed(turn.right * turn.points)}`),
       h('p', { class: 'note' }, 'Tap a question to change its mark. The points follow.'),
-      turn.questions.slice(0, turn.asked).map((q, i) => h('button', { class: 'marked', 'aria-pressed': String(Boolean(turn.marks[i])), onclick: () => toggle(i) },
+      turn.questions.slice(0, turn.asked).map((q, i) => h('button', { class: 'marked', 'aria-pressed': String(turn.marks[i] === 'right'), onclick: () => toggle(i) },
         h('span', {}, q.prompt, h('strong', {}, q.answer)),
         turn.marks[i] === undefined ? h('span', { class: 'tick bell' }, 'Bell rang. Right?') : tick(turn.marks[i]))));
   }
@@ -364,9 +365,13 @@ function rapidDock(rapid) {
   const who = team(turn.team);
   if (turn.step === 'ready') return [say(`${who.name}, ${rapid.seconds} seconds.`, colourOf(who)), main('Start the clock', () => act('rapidGo'))];
   if (turn.step === 'over') return [say(`${who.name} is done.`, colourOf(who)), main('Back to the envelopes', () => act('rapidClose'))];
-  const mark = (right) => () => act('rapidMark', { turn: turn.id, question: turn.marks.length, right });
+  const mark = (as) => () => act('rapidMark', { turn: turn.id, question: turn.marks.length, mark: as });
   return [
-    row(main('Pass or wrong', mark(false), { key: 'w', cls: 'wrong', small: 'No points lost' }), main('Right', mark(true), { key: 'r', cls: 'right', small: signed(turn.points) })),
+    row(
+      main('Wrong', mark('wrong'), { key: 'w', cls: 'wrong', small: rupees(0) }),
+      main('Pass', mark('pass'), { key: 'p', cls: 'pass', small: rupees(0) }),
+      main('Right', mark('right'), { key: 'r', cls: 'right', small: signed(turn.points) }),
+    ),
     turn.live ? minor('Stop the clock', () => act('rapidStop')) : main('Carry on', () => act('rapidGo')),
   ];
 }
@@ -394,7 +399,8 @@ function typed(value, label, placeholder, save, extra = {}) {
   return input;
 }
 
-const said = (entry) => (entry.answer.trim() ? `“${entry.answer.trim()}”` : 'nothing');
+const said = (entry) => (entry.answer.trim() ? `said “${entry.answer.trim()}”` : null);
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
 function finalNotes(final) {
   if (final.step === 'pick') {
@@ -441,10 +447,10 @@ function finalNotes(final) {
   return h('div', { class: 'entries' }, final.format === 'order' && h('h1', {}, 'The right order'), question, final.note && h('p', { class: 'note' }, final.note),
     final.entries.map((entry) => {
       const result = final.results.find((r) => r.team === entry.team);
-      const theirs = final.format === 'order' ? entry.order.join(' ') || 'nothing' : said(entry);
+      const theirs = final.format === 'order' ? `said ${entry.order.join(' ') || 'nothing'}` : said(entry);
       return entryCard(entry, result
         ? `${final.format === 'order' ? `${result.correct} right` : result.won ? 'Right' : 'Wrong'}, ${signed(result.points)}`
-        : `Said ${theirs}, staked ${rupees(entry.wager ?? 0)}`);
+        : capital([theirs, `staked ${rupees(entry.wager ?? 0)}`].filter(Boolean).join(', ')));
     }));
 }
 
@@ -471,7 +477,7 @@ function finalDock(final) {
   const who = team(final.nextResult);
   if (final.format === 'order') return [say('Lowest score goes first.'), go(`Show ${who.name}'s result`)];
   const entry = final.entries.find((e) => e.team === who.id);
-  return [say(`${who.name} said ${said(entry)}.`, colourOf(who)), row(
+  return [say(said(entry) ? `${who.name} ${said(entry)}.` : `Was ${who.name} right?`, colourOf(who)), row(
     main('Wrong', () => act('finalJudge', { right: false }), { key: 'w', cls: 'wrong', small: signed(-entry.wager) }),
     main('Right', () => act('finalJudge', { right: true }), { key: 'r', cls: 'right', small: signed(entry.wager) }),
   )];
