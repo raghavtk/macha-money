@@ -8,3 +8,7 @@ data/
 content/
 
 .claude/
+
+# Cloudflare: local test data and the host code
+.wrangler/
+.dev.vars*

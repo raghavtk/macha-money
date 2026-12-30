@@ -72,6 +72,8 @@ body.idle { cursor: none; }
 .pass svg { display: block; width: 100%; background: #fff; border-radius: 6px; }
 .pass h2 { font: 800 50px/1 var(--text); font-stretch: 88%; margin-bottom: 18px; }
 .pass p { font: 700 37px/1.1 var(--text); font-stretch: 85%; margin-top: 20px; white-space: nowrap; }
+/* On the internet the card also has a code to type, so the picture gives it some room. */
+.pass.coded { padding: 26px 44px 22px; } .pass.coded h2 { margin-bottom: 14px; } .pass.coded svg { width: 84%; margin-inline: auto; } .pass.coded p { margin-top: 14px; } .pass.coded p + p { margin-top: 2px; font-size: 44px; font-weight: 800; letter-spacing: .05em; }
 
 /* Paper, with the show's name printed faintly behind everything, like a real ticket */
 .paper { position: relative; background: var(--underprint) var(--paper, var(--paper-1)); }

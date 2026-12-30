@@ -45,7 +45,7 @@ export function runHere({ onView, onRefused, onLine }) {
 
   function share() {
     if (!session) return;
-    const state = session.describe({ phones: {}, join: NOWHERE, tvs: tvs.length, tvSound: tvs.some((id) => loud.has(id)), hostLink: null });
+    const state = session.describe({ phones: {}, join: NOWHERE, tvs: tvs.length, tvSound: tvs.some((id) => loud.has(id)), hostLink: null, picksQuestions: true });
     channel.postMessage({ to: 'tv', view: copy(tvView(state)) });
     onView(copy(hostView(state)));
   }

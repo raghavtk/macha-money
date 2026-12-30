@@ -3,7 +3,8 @@
 
 import { bubble, bus, gossipScene } from './art.js';
 import { connect } from './conn.js';
-import { $, calm, colourOf, fit, h, hexOf, nextYear, paper, qrSvg, rupees, shrink, signed } from './dom.js';
+import { $, calm, colourOf, fit, h, hexOf, keep, nextYear, paper, qrSvg, rupees, shrink, signed } from './dom.js';
+import { askForCode, closeGate } from './gate.js';
 import { Led, ledFonts } from './led.js';
 import { sound } from './sound.js';
 
@@ -33,13 +34,17 @@ resize();
 ledFonts().then(() => {
   led = new Led($('#led'), { cols: 240, rows: 135, sharp: devicePixelRatio * innerWidth > 2600 ? 2 : 1 });
   line = connect({
-    hello: () => ({ role: 'tv', sound: sound.ready }),
+    hello: () => ({ role: 'tv', sound: sound.ready, key: keep.get('localStorage', 'hostKey') }),
     onView: receive,
+    onDenied: ({ message }, retry) => askForCode({
+      title: 'TV screen', text: 'Type the host code once on this device.', secret: true, message, onCode: (code) => { keep.set('localStorage', 'hostKey', code); retry(); },
+    }),
     onLine: (up, why) => { $('#lost').hidden = up; if (why) $('#lost').textContent = why; },
   });
 });
 
 function receive(next) {
+  closeGate();
   const before = view;
   view = next;
   clockOffset = next.now - Date.now();
@@ -391,11 +396,12 @@ const SCENES = {
       const title = h('h1', { class: 'painted' }, words.map((word) => h('span', {}, word)));
       const left = h('div', { style: { 'align-self': 'center', 'min-width': '0' } }, title, h('p', { class: 'when' }, view.show.event));
       const right = view.join.qr
-        ? h('div', { class: 'pass paper torn', style: { '--paper': 'var(--paper-3)' } },
-          h('h2', {}, 'Scan for your buzzer'), qrSvg(view.join.qr), h('p', {}, view.join.url.replace('http://', '')))
+        ? h('div', { class: `pass paper torn ${view.join.code ? 'coded' : ''}`, style: { '--paper': 'var(--paper-3)' } },
+          h('h2', {}, 'Scan for your buzzer'), qrSvg(view.join.qr), h('p', { class: 'site' }, view.join.url.replace(/^https?:\/\//, '')), view.join.code && h('p', {}, `Code ${view.join.code}`))
         : view.buzzers && h('div', { class: 'pass paper torn' }, h('h2', {}, 'No Wi-Fi found'), h('p', { style: { 'white-space': 'normal' } }, 'The host marks who was first.'));
       el.classList.toggle('alone', !right);
       el.append(...[left, right].filter(Boolean));
+      if (view.join.qr) shrink($('.site', el), 20);
       const longest = Math.max(...words.map((word) => word.length), words.length * 2.4);
       title.style.fontSize = `${Math.min(340, Math.floor(1760 / longest))}px`;
     },

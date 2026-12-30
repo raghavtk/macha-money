@@ -35,6 +35,7 @@ function dialServer({ hello, onView, onRefused = () => {}, onDenied = () => {}, 
       if (mine !== socket) return;
       heard = Date.now();
       const message = JSON.parse(data);
+      if (message.type === 'beat') mine.send('{"type":"beat"}');
       if (message.type === 'view') {
         onLine(true);
         onView(message.view);
@@ -42,7 +43,8 @@ function dialServer({ hello, onView, onRefused = () => {}, onDenied = () => {}, 
       if (message.type === 'refused') onRefused(message.message);
       if (message.type === 'denied') {
         closed = true;
-        onDenied();
+        mine.close();
+        onDenied(message, () => { closed = false; dial(); });
       }
     };
     mine.onclose = () => {

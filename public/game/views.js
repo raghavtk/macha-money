@@ -278,6 +278,7 @@ export function hostView(session) {
     tvs: session.tvs,
     tvSound: session.tvSound,
     hostLink: session.hostLink,
+    picksQuestions: Boolean(session.picksQuestions),
   };
   if (!content) return view;
 

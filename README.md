@@ -2,15 +2,15 @@
 
 A live party quiz for 3 or 4 teams, run from one Windows laptop. The TV shows the game, the host screen shows the answers and controls, and each player's phone is a buzzer.
 
-There are two ways to run it:
+There are three ways to run it:
 
-| | On the laptop | On a website |
-| --- | --- | --- |
-| Phone buzzers | Yes, and you can turn them off | No. Use BuzzIn or raised hands |
-| Internet | Not needed once installed | Needed to open or refresh the pages |
-| Install | Node.js and one command | Nothing |
+| | On the laptop | On Cloudflare | On any website |
+| --- | --- | --- | --- |
+| Phone buzzers | Yes, on one Wi-Fi | Yes, from anywhere | No. Use BuzzIn or raised hands |
+| Internet | Not needed once installed | Needed all night | Needed to open or refresh the pages |
+| Where the questions go | Nowhere | Your Cloudflare account | Nowhere |
 
-The next section is for the laptop. For the other one, see [Put it on a website](#put-it-on-a-website).
+The next section is for the laptop. For the others, see [Put it on Cloudflare](#put-it-on-cloudflare) and [Put it on any website](#put-it-on-any-website).
 
 ## Start the game
 
@@ -51,13 +51,50 @@ To host from your own phone, open **More** on the host screen and scan the code 
 
 ## Play without the phone buzzers
 
-On the host's start screen, set **Phone buzzers** to **Off**. During a game, the same switch is under **More**. It removes the buzzers from every screen at once: the TV hides the code and only shows the questions, and the phone page says to watch the TV. You can turn them back on at any time.
+This works on the laptop and on Cloudflare. On the host's start screen, set **Phone buzzers** to **Off**. During a game, the same switch is under **More**. It removes the buzzers from every screen at once: the TV hides the code and only shows the questions, and the phone page says to watch the TV. You can turn them back on at any time.
 
 Use another buzzer, such as a [BuzzIn.live](https://buzzin.live) room, or raised hands. Then press the number of the team that was first, so the game can keep score. In a stakes round, teams write their stake on paper, and you type it on the host screen.
 
-## Put it on a website
+## Put it on Cloudflare
 
-The `public` folder is a complete website that needs no server, so GitHub Pages, Cloudflare Pages and Vercel can all host it. Publish that folder as it is, with no build step. The phone buzzers need the laptop server, so this version does not have them.
+This puts all three screens and the phone buzzers on the internet. The free plan is enough for a party.
+
+1. Create a [Cloudflare](https://dash.cloudflare.com/sign-up) account.
+2. In this folder, run these one at a time. The last one asks you to make up a host code of 8 or more characters.
+
+   ```powershell
+   npm install
+   ```
+
+   ```powershell
+   npx wrangler login
+   ```
+
+   ```powershell
+   npx wrangler deploy
+   ```
+
+   ```powershell
+   npx wrangler secret put HOST_CODE
+   ```
+
+3. Open the address it printed with `/host` at the end, and type the host code.
+4. Choose your `content` folder. The questions go to your Cloudflare account, not to this repository.
+5. Follow the link to the TV page, and drag it to the TV.
+
+| Screen | Address | Who can open it |
+| --- | --- | --- |
+| Players | The address itself | Anyone with the code on the TV, which is inside the QR code |
+| TV | `/tv` | Anyone with the host code |
+| Host | `/host` | Anyone with the host code |
+
+If you change the questions, choose the folder again. The game survives a refresh, a lost connection and a new deploy.
+
+To try this version without putting it online, save `HOST_CODE="something-long"` in a file called `.dev.vars`, then run `npx wrangler dev`.
+
+## Put it on any website
+
+The `public` folder is a complete website that needs no server, so GitHub Pages, Netlify and Vercel can all host it. Publish that folder as it is, with no build step. Buzzers need a server, so this version does not have them.
 
 1. Open the website on the laptop, then open **Host screen** and **TV screen** in the same browser. The host's tab runs the game, and the TV's tab follows it.
 2. On the host screen, choose your `content` folder. The questions stay in that browser and are never uploaded, so the website never holds an answer.

@@ -3,6 +3,7 @@
 
 import { connect } from './conn.js';
 import { $, colourOf, h, hexOf, keep, rupees, shrink, signed } from './dom.js';
+import { askForCode, closeGate } from './gate.js';
 import { Led, ledFonts } from './led.js';
 import { SERVER } from './mode.js';
 
@@ -20,6 +21,12 @@ if (!id) {
 }
 let myTeam = recall('team') || null;
 
+// On the internet, the code that players scan carries the way in.
+if (location.hash.length > 1) {
+  keep.set('localStorage', 'joinCode', location.hash.slice(1));
+  history.replaceState(null, '', location.pathname);
+}
+
 let view = null;
 let shown = '';
 let sent = false;
@@ -27,8 +34,11 @@ let led;
 const main = $('#main');
 
 const line = connect({
-  hello: () => ({ role: 'phone', team: myTeam, client: id }),
-  onView: (next) => { view = next; draw(); },
+  hello: () => ({ role: 'phone', team: myTeam, client: id, code: keep.get('localStorage', 'joinCode') }),
+  onView: (next) => { closeGate(); view = next; draw(); },
+  onDenied: ({ message }, retry) => askForCode({
+    title: 'Join the game', text: 'Scan the code on the TV, or type it here.', message, onCode: (code) => { keep.set('localStorage', 'joinCode', code); retry(); },
+  }),
   onRefused: () => { sent = false; $('.sent')?.classList.remove('sent'); },
   onLine: (up) => { $('#lost').hidden = up; if (!up) { sent = false; $('.sent')?.classList.remove('sent'); } },
 });

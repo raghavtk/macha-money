@@ -4,6 +4,7 @@
 
 import { connect } from './conn.js';
 import { $, colourOf, h, keep, paper, qrSvg, rupees, shrink, signed } from './dom.js';
+import { askForCode, closeGate } from './gate.js';
 import { SERVER } from './mode.js';
 
 const COLOURS = ['marigold', 'sky', 'parrot', 'rani', 'jacaranda', 'jasmine'];
@@ -15,6 +16,7 @@ let dockKey = '';
 let dockChanged = 0;
 let armed = true;
 let clockOffset = 0;
+let picked = false;
 
 // The key arrives in the link once, then lives in this browser.
 if (location.hash.length > 1) {
@@ -24,13 +26,15 @@ if (location.hash.length > 1) {
 
 line = connect({
   hello: () => ({ role: 'host', key: keep.get('localStorage', 'hostKey') }),
-  onView: (next) => { view = next; clockOffset = next.now - Date.now(); draw(); },
+  onView: (next) => { closeGate(); view = next; clockOffset = next.now - Date.now(); draw(); if (picked) questionsArrived(); },
   onRefused: toast,
   onLine: (up, why) => { $('#lost').hidden = up; if (why) $('#lost').textContent = why; },
-  onDenied: () => document.body.replaceChildren(h('div', { class: 'denied' },
+  onDenied: ({ ask, message }, retry) => (ask ? askForCode({
+    title: 'Host screen', text: 'Type the host code to get the answers and the controls.', secret: true, message, onCode: (code) => { keep.set('localStorage', 'hostKey', code); retry(); },
+  }) : document.body.replaceChildren(h('div', { class: 'denied' },
     h('h1', {}, 'This is the host\'s screen'),
     h('p', {}, 'Open it on the laptop that runs the game. To host from this phone, press More on the laptop\'s host screen and scan the code there.'),
-    h('p', {}, h('a', { href: '/', style: { color: 'var(--mustard)' } }, 'Here to play? Get your buzzer.')))),
+    h('p', {}, h('a', { href: '/', style: { color: 'var(--mustard)' } }, 'Here to play? Get your buzzer.'))))),
 });
 
 const act = (type, extra = {}) => {
@@ -115,7 +119,7 @@ function alerts() {
   const out = [];
   if (view.problems.length) {
     out.push(h('div', { class: 'alert', role: 'alert' },
-      view.ready ? 'The questions have a problem. The game carries on with the last good version.' : `The questions have a problem. ${view.hasPhones ? 'Fix them and save, and the game picks it up.' : 'Fix them, then choose the folder again.'}`,
+      view.ready ? 'The questions have a problem. The game carries on with the last good version.' : `The questions have a problem. ${view.picksQuestions ? 'Fix them, then choose the folder again.' : 'Fix them and save, and the game picks it up.'}`,
       h('ul', {}, view.problems.slice(0, 6).map((p) => h('li', {}, p))), view.problems.length > 6 && h('p', {}, `And ${view.problems.length - 6} more.`)));
   }
   if (view.notice) out.push(h('div', { class: 'alert' }, view.notice));
@@ -143,11 +147,11 @@ const guarded = (run, wait = GUARD) => (event) => {
 };
 
 /** The TV page, for the laptop. The tab has a name, so a second click finds the first one. */
-const openTv = () => (SERVER
+const openTv = () => (SERVER && !view.picksQuestions
   ? ['On the laptop, open ', h('a', { href: 'tv', target: 'tv' }, `localhost:${location.port || 80}/tv`)]
   : h('a', { href: 'tv.html', target: 'tv' }, 'Open the TV page'));
 
-/** On the hosted site the questions come from a folder on the laptop, because the site itself is public. */
+/** On a website the questions come from a folder on the laptop, because the site itself is public. */
 function questionPicker(label) {
   const input = h('input', { type: 'file', webkitdirectory: true, class: 'hush' });
   input.addEventListener('change', async () => {
@@ -159,11 +163,17 @@ function questionPicker(label) {
       const name = path.startsWith(folder) ? path.slice(folder.length) : '';
       if (/^(categories\/)?[^/]+\.json$/.test(name)) files[name] = await file.text();
     }
-    line.send({ type: 'questions', files });
+    picked = line.send({ type: 'questions', files });
     input.value = '';
-    setTimeout(() => toast(view.problems.length ? 'Those questions have a problem.' : 'Questions loaded.'), 100);
+    if (!picked) toast('Not connected. Try again in a second.');
   });
-  return [h('label', { class: 'picker' }, label, input), h('p', { class: 'note' }, 'They stay in this browser. The browser may call this an upload, but nothing is sent anywhere.')];
+  return [h('label', { class: 'picker' }, label, input), h('p', { class: 'note' }, view.hasPhones
+    ? 'They go to your own Cloudflare account. The TV and the phones only get what is on show.'
+    : 'They stay in this browser. The browser may call this an upload, but nothing is sent anywhere.')];
+}
+function questionsArrived() {
+  picked = false;
+  toast(view.problems.length ? 'Those questions have a problem.' : 'Questions loaded.');
 }
 
 // ---------------------------------------------------------------- screens
@@ -182,10 +192,10 @@ const whereAmI = (name) => {
 const SCREENS = {
   broken: () => ({
     data: { problems: view.problems.length },
-    main: () => (view.hasPhones ? h('h1', {}, 'Waiting for the questions') : h('div', { class: 'steps' }, h('h1', {}, 'Choose the questions'),
+    main: () => (!view.picksQuestions ? h('h1', {}, 'Waiting for the questions') : h('div', { class: 'steps' }, h('h1', {}, 'Choose the questions'),
       h('p', {}, 'Pick the content folder on this laptop, the one with show.json in it.'), questionPicker('Choose the folder'))),
     dockData: {},
-    dock: () => say(view.hasPhones ? 'The game starts once they are fixed.' : 'The game starts once it has its questions.'),
+    dock: () => say(view.picksQuestions ? 'The game starts once it has its questions.' : 'The game starts once they are fixed.'),
   }),
 
   lobby() {
@@ -201,10 +211,10 @@ const SCREENS = {
           h('div', { class: 'seg' }, [3, 4].map((n) => h('button', { 'aria-pressed': String(view.teams.length === n), onclick: () => act('teamCount', { count: n }) }, `${n} teams`))),
           view.teams.map((t) => teamRow(t))),
         !view.hasPhones && h('section', {}, h('h2', {}, 'Buzzers'), h('p', {}, 'Use BuzzIn or raised hands, then press 1 to 4 for the team that was first.')),
-        !view.hasPhones && h('section', {}, h('h2', {}, 'Questions'), questionPicker('Choose the questions again')),
         view.hasPhones && h('section', {}, h('h2', {}, 'Phone buzzers'), buzzerSwitch(),
           view.buzzers && h('p', { class: phones ? 'good' : 'todo' }, phones ? `${phones} connected${view.unassigned ? `, ${view.unassigned} still picking a team` : ''}` : 'Players scan the code on the TV. No phones? Press 1 to 4 when a team shouts.'),
           view.buzzers && addressPicker()),
+        view.picksQuestions && h('section', {}, h('h2', {}, 'Questions'), questionPicker('Choose the questions again')),
         view.warnings.length > 0 && h('section', {}, h('h2', {}, 'Worth a look in the questions'), view.warnings.map((w) => h('p', { class: 'note' }, w)))),
       dockData: { ready: true },
       dock: () => main('Start the game', () => act('start')),
@@ -574,11 +584,13 @@ function confirmNew() {
 $('#menu').addEventListener('click', () => {
   const link = view.hostLink;
   const quiet = h('button', { onclick: () => { act('mute', { on: !view.muted }); sheet.close(); } }, view.muted ? 'Turn the sound on' : 'Turn the sound off');
-  if (!view.hasPhones) return openSheet(quiet, h('h2', {}, 'Questions'), questionPicker('Choose the questions again'), view.phase !== 'lobby' && h('button', { onclick: confirmNew }, 'Start a new game'));
+  const questions = view.picksQuestions && [h('h2', {}, 'Questions'), questionPicker('Choose the questions again')];
+  const fresh = view.phase !== 'lobby' && h('button', { onclick: confirmNew }, 'Start a new game');
+  if (!view.hasPhones) return openSheet(quiet, questions, fresh);
   return openSheet(quiet, h('h2', {}, 'Phone buzzers'), h('div', { class: 'seg' }, [true, false].map((on) => h('button', { 'aria-pressed': String(view.buzzers === on), onclick: () => { act('buzzers', { on }); sheet.close(); } }, on ? 'On' : 'Off'))),
     h('h2', {}, 'Host from your phone'),
     link ? [h('p', { class: 'soft' }, 'Scan this with your own phone. Keep it off the TV: it opens the answers.'), qrSvg(link.qr)] : h('p', {}, 'No Wi-Fi found on this laptop.'),
-    addressPicker(), view.phase !== 'lobby' && h('button', { onclick: confirmNew }, 'Start a new game'));
+    addressPicker(), questions, fresh);
 });
 
 // ---------------------------------------------------------------- top bar and keys
