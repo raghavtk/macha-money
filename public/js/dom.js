@@ -18,9 +18,10 @@ export function h(tag, props = {}, ...children) {
 
 export const $ = (selector, root = document) => root.querySelector(selector);
 
-/** Money the Indian way: ₹1,00,000, with a real minus sign. */
-export const rupees = (points) => `${points < 0 ? '−' : ''}₹${Math.abs(points).toLocaleString('en-IN')}`;
-export const signed = (points) => (points > 0 ? `+${rupees(points)}` : rupees(points));
+/** Points with commas and a real minus sign: 1,000. For a sentence, `inPoints` adds the word. */
+export const num = (points) => `${points < 0 ? '−' : ''}${Math.abs(points).toLocaleString('en-IN')}`;
+export const inPoints = (points) => `${num(points)} points`;
+export const signed = (points) => (points > 0 ? `+${num(points)}` : num(points));
 
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const colourOf = (team) => `var(--${team.colour})`;

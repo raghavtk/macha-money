@@ -3,7 +3,7 @@
 
 import { bubble, bus, gossipScene } from './art.js';
 import { connect } from './conn.js';
-import { $, calm, colourOf, fit, h, hexOf, keep, nextYear, paper, qrSvg, rupees, shrink, signed } from './dom.js';
+import { $, calm, colourOf, fit, h, hexOf, keep, nextYear, num, paper, qrSvg, shrink, signed } from './dom.js';
 import { askForCode, closeGate } from './gate.js';
 import { Led, ledFonts } from './led.js';
 import { sound } from './sound.js';
@@ -74,13 +74,13 @@ function react(cue) {
     flashSign(cue.canSteal ? 1100 : 1500, {
       rows: HALF,
       enter: 'cut',
-      lines: [{ text: 'HOLD ON!', colour: '#ff4a3d' }, { text: `${who.name}  ${rupees(-cue.points)}`, size: 'small', colour: hexOf(who) }],
+      lines: [{ text: 'HOLD ON!', colour: '#ff4a3d' }, { text: `${who.name}  ${num(-cue.points)}`, size: 'small', colour: hexOf(who) }],
     });
   } else if (cue.kind === 'steal') {
     flashSign(800, {
       rows: HALF,
       enter: 'wipe',
-      lines: [{ text: 'SEAT STOLEN!', colour: hexOf(who) }, { text: `${who.name}  +${rupees(cue.points)}`, size: 'small', colour: '#ffffff' }],
+      lines: [{ text: 'SEAT STOLEN!', colour: hexOf(who) }, { text: `${who.name}  +${num(cue.points)}`, size: 'small', colour: '#ffffff' }],
     });
     confetti(who, 150);
   } else if (cue.kind === 'right') {
@@ -168,7 +168,7 @@ function clueMessage(clue) {
     const who = team(clue.buzz);
     return { rows: HALF, enter: 'blink', lines: [{ text: who.name, colour: hexOf(who) }, { text: 'STOP REQUESTED', size: 'small' }] };
   }
-  const fare = { text: rupees(clue.points) };
+  const fare = { text: num(clue.points) };
   const say = (middle, right) => ({ rows: STRIP, enter: 'wipe', lines: [{ size: 'small', cells: [fare, middle, right] }] });
   if (clue.timeUp) return say({ text: 'TIME UP', colour: '#ff4a3d' }, null);
 
@@ -235,8 +235,8 @@ function stakesMessage(stakes, year) {
     const who = team(stakes.buzz);
     const name = { text: who.name, colour: hexOf(who) };
     // The big sign would cover the things to put in order.
-    if (ordering) return say([name, null, { text: rupees(stakes.stake) }], 'blink');
-    return { rows: HALF, enter: 'blink', lines: [name, { text: `PLAYING FOR ${rupees(stakes.stake)}`, size: 'small' }] };
+    if (ordering) return say([name, null, { text: num(stakes.stake) }], 'blink');
+    return { rows: HALF, enter: 'blink', lines: [name, { text: `PLAYING FOR ${num(stakes.stake)}`, size: 'small' }] };
   }
   if (!stakes.revealed) return say([null, callFor(stakes), null]);
 
@@ -340,13 +340,13 @@ function drawTeams(cue) {
 // The plates get narrower when something needs the corner.
 new ResizeObserver(() => document.querySelectorAll('.plate .name').forEach((name) => shrink(name))).observe($('#teams'));
 
-const fitScore = (el) => { el.style.fontSize = /^[₹−\d]/.test(el.textContent) && el.textContent.length < 9 ? '' : '44px'; };
+const fitScore = (el) => { el.style.fontSize = /^[−\d]/.test(el.textContent) && el.textContent.length < 9 ? '' : '44px'; };
 
 function rollScore(el, t, cue) {
   const from = shownScores.get(t.id);
   shownScores.set(t.id, t.score);
   if (from === undefined || from === t.score || !cue || calm() || document.hidden) {
-    el.textContent = rupees(t.score);
+    el.textContent = num(t.score);
     return;
   }
   if (cue.kind !== 'undo') {
@@ -359,12 +359,12 @@ function rollScore(el, t, cue) {
   const step = (time) => {
     if (shownScores.get(t.id) !== t.score || !el.isConnected) return;
     const p = Math.min(1, Math.max(0, time - start) / 420);
-    el.textContent = rupees(Math.round((from + (t.score - from) * (1 - (1 - p) ** 3)) / 10) * 10);
+    el.textContent = num(Math.round((from + (t.score - from) * (1 - (1 - p) ** 3)) / 10) * 10);
     if (p < 1) requestAnimationFrame(step);
-    else el.textContent = rupees(t.score);
+    else el.textContent = num(t.score);
   };
   requestAnimationFrame(step);
-  setTimeout(() => { if (shownScores.get(t.id) === t.score) el.textContent = rupees(t.score); }, 500);
+  setTimeout(() => { if (shownScores.get(t.id) === t.score) el.textContent = num(t.score); }, 500);
 }
 
 // ---------------------------------------------------------------- scenes
@@ -434,7 +434,7 @@ const SCENES = {
         const winner = slot.winner && team(slot.winner);
         cell.replaceChildren(...(slot.played
           ? [h('div', { class: 'stub' }), winner && h('div', { class: 'punch', style: { '--c': colourOf(winner) } })].filter(Boolean)
-          : [h('div', { class: 'pad' }, h('i'), h('b', {}, rupees(slot.points)))]));
+          : [h('div', { class: 'pad' }, h('i'), h('b', {}, num(slot.points)))]));
       }));
     },
   }),
@@ -511,7 +511,7 @@ function flyIn(ticket, clue, from) {
 // ---------------------------------------------------------------- clue formats
 
 const heading = (clue) => h('header', {},
-  h('h2', { data: { title: clue.title } }, clue.spare ? `${clue.title} (spare)` : clue.title), h('p', {}, clue.rule), h('div', { class: 'fare' }, rupees(clue.points)));
+  h('h2', { data: { title: clue.title } }, clue.spare ? `${clue.title} (spare)` : clue.title), h('p', {}, clue.rule), h('div', { class: 'fare' }, num(clue.points)));
 const sheet = (clue, ...ask) => h('div', { class: 'sheet paper torn' }, heading(clue), ...ask);
 const box = (max, text, cls = 'prompt') => h('div', { class: `fitbox ${cls}`, data: { fit: max } }, h('span', {}, text));
 
@@ -523,7 +523,7 @@ const BODIES = {
       h('div', {}, h('div', { class: 'box' }, 'Pokémon'), h('div', { class: 'box' }, 'Pharmacy')))))),
   pair: (clue) => h('div', { class: 'halves' },
     h('div', { class: 'paper' }, h('header', {}, h('h2', { data: { title: clue.title } }, clue.title), h('p', {}, clue.rule)), box(104, clue.parts[0])),
-    h('div', { class: 'paper' }, h('header', { class: 'end' }, h('div', { class: 'fare' }, rupees(clue.points))), box(104, clue.parts[1]))),
+    h('div', { class: 'paper' }, h('header', { class: 'end' }, h('div', { class: 'fare' }, num(clue.points))), box(104, clue.parts[1]))),
   trio: (clue) => sheet(clue, h('div', { class: 'ask links' },
     h('ul', {}, clue.parts.map((part) => h('li', {}, h('span', { data: { part: '' } }, part)))),
     h('svg', { viewBox: '0 0 520 420', preserveAspectRatio: 'xMaxYMid meet' },
@@ -539,7 +539,7 @@ const BODIES = {
     box(104, `“${clue.prompt}”`)))),
   word: (clue) => sheet(clue, h('div', { class: 'ask word' }, box(300, clue.prompt, 'big'), h('div', { class: 'slips' }))),
   script: (clue) => [gossipScene(), bubble(), h('div', { class: 'caption paper torn', style: { '--paper': paper(clue.row) } },
-    h('div', {}, h('h2', {}, clue.prompt), h('p', {}, clue.rule)), h('div', { class: 'fare' }, rupees(clue.points)))],
+    h('div', {}, h('h2', {}, clue.prompt), h('p', {}, clue.rule)), h('div', { class: 'fare' }, num(clue.points)))],
 };
 
 // Things that turn up on a clue after it has opened.

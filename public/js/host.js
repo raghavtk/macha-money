@@ -3,7 +3,7 @@
 // a new view; nothing here is the truth.
 
 import { connect } from './conn.js';
-import { $, colourOf, h, keep, paper, qrSvg, rupees, shrink, signed } from './dom.js';
+import { $, colourOf, h, inPoints, keep, num, paper, qrSvg, shrink, signed } from './dom.js';
 import { askForCode, closeGate } from './gate.js';
 import { SERVER } from './mode.js';
 
@@ -97,8 +97,8 @@ function draw() {
   document.body.dataset.phase = view.phase;
   $('#scores').hidden = view.phase === 'lobby';
   part('scores', { teams: view.teams, locked: race?.locked }, () => view.teams.map((t) => h('button', {
-    style: teamStyle(t), class: t.out ? 'gone' : race?.locked.includes(t.id) ? 'out' : '', 'aria-label': `${t.name}, ${rupees(t.score)}${t.out ? ', out of the game' : ''}. Edit score`, onclick: () => editScore(t.id),
-  }, h('small', {}, t.name), h('b', {}, t.out ? 'Out' : rupees(t.score)))));
+    style: teamStyle(t), class: t.out ? 'gone' : race?.locked.includes(t.id) ? 'out' : '', 'aria-label': `${t.name}, ${inPoints(t.score)}${t.out ? ', out of the game' : ''}. Edit score`, onclick: () => editScore(t.id),
+  }, h('small', {}, t.name), h('b', {}, t.out ? 'Out' : num(t.score)))));
 
   const screen = view.ready ? SCREENS[view.phase]() : SCREENS.broken();
   const { turn } = view.rapid ?? {};
@@ -231,7 +231,7 @@ const SCREENS = {
           h('div', { class: 'fares' }, column.slots.map((slot, y) => h('button', {
             style: { '--paper': paper(y) }, disabled: slot.played, 'aria-label': `${column.title}, ${slot.points}${slot.played ? ', played' : ''}`,
             onclick: () => act('open', { category: column.id, points: slot.points }),
-          }, rupees(slot.points))))))),
+          }, num(slot.points))))))),
       ],
       dockData: { left: board.left, id: board.id, next: view.rounds.next },
       dock: () => (board.left
@@ -266,7 +266,7 @@ const SCREENS = {
     const first = view.standings.filter((s) => s.place === 1).map((s) => team(s.team).name).join(' and ');
     return {
       data: { standings: view.standings, teams: view.teams },
-      main: () => h('div', { class: 'clue' }, h('h1', {}, `${first} won`), h('ul', { class: 'key-list' }, view.standings.map((s) => h('li', {}, h('b', {}, s.place), team(s.team).name, h('span', {}, rupees(team(s.team).score)))))),
+      main: () => h('div', { class: 'clue' }, h('h1', {}, `${first} won`), h('ul', { class: 'key-list' }, view.standings.map((s) => h('li', {}, h('b', {}, s.place), team(s.team).name, h('span', {}, num(team(s.team).score)))))),
       dockData: {},
       dock: () => [say('That is the game. Happy New Year.', 'var(--go)'), minor('Start a new game', confirmNew)],
     };
@@ -304,7 +304,7 @@ function clueNotes(clue) {
   const canShow = (what, label) => clue[what] && h('div', {}, h('span', {}, `${label}: `, h('b', {}, clue[what])),
     clue.shown.includes(what) ? h('span', { class: 'good' }, 'On the TV') : h('button', { disabled: clue.revealed, onclick: () => act('show', { what }) }, 'Show on TV'));
   return h('div', { class: 'clue' },
-    h('div', { class: 'head' }, h('span', {}, `${clue.title}${clue.secretTitle ? ` (${clue.secretTitle})` : ''}${clue.isSpare ? ', spare' : ''}`), h('span', {}, rupees(clue.points))),
+    h('div', { class: 'head' }, h('span', {}, `${clue.title}${clue.secretTitle ? ` (${clue.secretTitle})` : ''}${clue.isSpare ? ', spare' : ''}`), h('span', {}, num(clue.points))),
     clue.rule && h('p', { class: 'note' }, clue.rule),
     clue.script
       ? h('div', { class: 'script' }, clue.script.map((text) => h('p', {}, text)))
@@ -327,7 +327,7 @@ function clueDock(clue) {
     if (clue.format !== 'punchline') return [status, main('Back to the board', back), spare];
     const bonus = clue.bonus
       ? say(`${team(clue.bonus).name} got the +${clue.bonusPoints}.`, colourOf(team(clue.bonus)))
-      : [h('div', { class: 'say' }, 'Who said the punchline first? ', h('span', { class: 'whole' }, `+${rupees(clue.bonusPoints)}`)), teamButtons((id) => act('bonus', { team: id }))];
+      : [h('div', { class: 'say' }, 'Who said the punchline first? ', h('span', { class: 'whole' }, `+${num(clue.bonusPoints)}`)), teamButtons((id) => act('bonus', { team: id }))];
     return clue.punchlineOut
       ? [bonus, main('Back to the board', back)]
       : [bonus, main('Land the punchline', () => act('punchline')), minor('Skip the punchline', back)];
@@ -438,8 +438,8 @@ function rapidDock(rapid) {
   const mark = (as) => () => act('rapidMark', { turn: turn.id, question: turn.marks.length, mark: as });
   return [
     row(
-      main('Wrong', mark('wrong'), { key: 'w', cls: 'wrong', small: rupees(0) }),
-      main('Pass', mark('pass'), { key: 'p', cls: 'pass', small: rupees(0) }),
+      main('Wrong', mark('wrong'), { key: 'w', cls: 'wrong', small: num(0) }),
+      main('Pass', mark('pass'), { key: 'p', cls: 'pass', small: num(0) }),
       main('Right', mark('right'), { key: 'r', cls: 'right', small: signed(turn.points) }),
     ),
     turn.live ? minor('Stop the clock', () => act('rapidStop')) : main('Carry on', () => act('rapidGo')),
@@ -488,7 +488,7 @@ function stakesNotes(stakes) {
         const set = (amount) => act('wager', { team: entry.team, amount });
         const add = (by) => act('wager', { team: entry.team, by });
         const input = typed(entry.wager === null ? '' : String(entry.wager), `Stake for ${name}`, 'No stake', (text) => text.trim() && set(Number(text.replace(/[^\d]/g, ''))), { inputmode: 'numeric' });
-        return entryCard(entry, `Up to ${rupees(entry.max)}`,
+        return entryCard(entry, `Up to ${inPoints(entry.max)}`,
           h('div', { class: 'tools' }, h('button', { onclick: () => add(-100), 'aria-label': `${name}, 100 less` }, '−100'), input,
             h('button', { onclick: () => add(100), 'aria-label': `${name}, 100 more` }, '+100'), h('button', { onclick: () => set(entry.max) }, 'All in')));
       }));
@@ -497,11 +497,11 @@ function stakesNotes(stakes) {
   const outcome = ({ team: id, wager }) => {
     if (stakes.winner === id) return `Right, ${signed(wager)}`;
     if (stakes.locked.includes(id)) return `Wrong, ${signed(-wager)}`;
-    return `Staked ${rupees(wager)}`;
+    return `Staked ${num(wager)}`;
   };
   const answering = stakes.revealed ? undefined : stakes.entries.find((entry) => entry.team === stakes.buzz);
   const card = (entry) => (entry === answering
-    ? entryCard(entry, `Playing for ${rupees(entry.wager)}`, stakes.format === 'order' && letterPad(stakes, entry))
+    ? entryCard(entry, `Playing for ${inPoints(entry.wager)}`, stakes.format === 'order' && letterPad(stakes, entry))
     : entryCard(entry, outcome(entry)));
   // The team that is answering comes first, so its letters are in reach on a phone.
   return h('div', { class: 'entries' }, answering && card(answering), stakes.format === 'order' && h('h1', {}, 'The right order'), question, stakes.note && h('p', { class: 'note' }, stakes.note),
@@ -536,7 +536,7 @@ function stakesDock(stakes) {
     const keep = minor('Keep everyone in', () => act('knockOut'));
     if (stakes.goingOut.length > 1) return [say('Tied for last. Who goes out?', 'var(--stop)'), row(stakes.goingOut.map((id) => minor(`Knock out ${team(id).name}`, () => act('knockOut', { team: id })))), keep];
     const last = team(stakes.goingOut[0]);
-    return [say(`${last.name} is last, on ${rupees(last.score)}.`, colourOf(last)), main(`Knock out ${last.name}`, () => act('knockOut', { team: last.id }), { cls: 'wrong' }), keep];
+    return [say(`${last.name} is last, on ${inPoints(last.score)}.`, colourOf(last)), main(`Knock out ${last.name}`, () => act('knockOut', { team: last.id }), { cls: 'wrong' }), keep];
   }
   if (stakes.out) return [say(`${team(stakes.out).name} is out.`, 'var(--stop)'), onward(main, true)];
   return [say(stakes.winner ? `${team(stakes.winner).name} got it.` : 'Nobody got it.', stakes.winner && colourOf(team(stakes.winner))), onward(main, true)];
@@ -558,12 +558,12 @@ function editScore(id) {
   const save = h('button', { class: 'primary' });
   const show = () => {
     input.value = String(score);
-    save.textContent = `Set to ${rupees(score)}`;
+    save.textContent = `Set to ${num(score)}`;
   };
   input.addEventListener('input', () => {
     const typed = Number(input.value.replace('−', '-').replace(/[^\d-]/g, ''));
     if (Number.isSafeInteger(typed)) score = typed;
-    save.textContent = `Set to ${rupees(score)}`;
+    save.textContent = `Set to ${num(score)}`;
   });
   const commit = () => {
     if (score !== t.score) act('score', { team: id, points: score });
@@ -572,8 +572,8 @@ function editScore(id) {
   save.addEventListener('click', commit);
   input.addEventListener('keydown', (event) => event.key === 'Enter' && commit());
   show();
-  openSheet(h('h2', {}, `${t.name}: ${rupees(t.score)}`),
-    h('div', { class: 'row' }, [-500, -100, 100, 500].map((step) => h('button', { onclick: () => { score += step; show(); } }, signed(step).replace('₹', '')))), input, save);
+  openSheet(h('h2', {}, `${t.name}: ${num(t.score)}`),
+    h('div', { class: 'row' }, [-500, -100, 100, 500].map((step) => h('button', { onclick: () => { score += step; show(); } }, signed(step)))), input, save);
 }
 
 function confirmNew() {

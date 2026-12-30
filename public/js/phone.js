@@ -2,7 +2,7 @@
 // shows the answer as loudly as it can.
 
 import { connect } from './conn.js';
-import { $, colourOf, h, hexOf, keep, rupees, shrink, signed } from './dom.js';
+import { $, colourOf, h, hexOf, inPoints, keep, num, shrink, signed } from './dom.js';
 import { askForCode, closeGate } from './gate.js';
 import { Led, ledFonts } from './led.js';
 import { SERVER } from './mode.js';
@@ -64,7 +64,7 @@ function draw() {
   $('#me').hidden = !mine;
   if (mine) {
     $('#who').textContent = mine.name;
-    $('#score').textContent = view.phase === 'lobby' ? '' : rupees(mine.score);
+    $('#score').textContent = view.phase === 'lobby' ? '' : num(mine.score);
     shrink($('#who'));
   }
 
@@ -119,7 +119,7 @@ const SCREENS = {
   out: () => shout('YOU’RE OUT', 'This is your stop. Heckle the others.'),
 
   open() {
-    const button = h('button', { class: 'press', 'aria-label': 'Buzz' }, h('div', { class: 'knob' }, 'BUZZ', h('small', {}, view.steal ? `Steal ${rupees(view.points)}` : `For ${rupees(view.points)}`)));
+    const button = h('button', { class: 'press', 'aria-label': 'Buzz' }, h('div', { class: 'knob' }, 'BUZZ', h('small', {}, view.steal ? `Steal ${num(view.points)}` : inPoints(view.points))));
     // Down, not up: the race is won on the way in.
     button.addEventListener('pointerdown', (event) => event.isPrimary && buzz(button));
     button.addEventListener('click', () => buzz(button));
@@ -129,7 +129,7 @@ const SCREENS = {
   you: () => shout('YOU’RE IN', 'Say your answer out loud'),
   yourTeam: () => shout('TEAM IN', 'A teammate got there first. Help them answer.'),
   late: () => shout('TOO LATE', `${team(view.by).name} got in first. If they get it wrong, you can steal.`),
-  locked: () => shout('LOCKED OUT', `That cost you ${rupees(view.points)}.${view.phase === 'stakes' ? '' : ' You are back on the next ticket.'}`),
+  locked: () => shout('LOCKED OUT', `That cost you ${inPoints(view.points)}.${view.phase === 'stakes' ? '' : ' You are back on the next ticket.'}`),
   won: () => shout(signed(view.points), 'Right, right!'),
   rapidPick: () => shout('PICK ONE', 'Choose an envelope on the TV and tell the host.'),
   rapidReady: () => shout('READY?', 'Your whole team can answer. Say pass to skip.'),
@@ -143,11 +143,11 @@ const SCREENS = {
     const amount = h('div', { class: 'amount' });
     const lock = h('button', { class: 'lock', onclick: () => line.send({ type: 'ready', on: !view.ready }) });
     const slider = h('input', { type: 'range', min: '0', max: String(view.max), step: view.max % 100 ? '1' : '100', 'aria-label': 'Your stake' });
-    const show = (wager) => { slider.value = wager; amount.textContent = rupees(wager); };
+    const show = (wager) => { slider.value = wager; amount.textContent = num(wager); };
     const set = (wager) => { show(wager); line.send({ type: 'wager', amount: wager }); };
-    slider.addEventListener('input', () => { dragging = true; amount.textContent = rupees(snap(Number(slider.value))); });
+    slider.addEventListener('input', () => { dragging = true; amount.textContent = num(snap(Number(slider.value))); });
     slider.addEventListener('change', () => { dragging = false; set(snap(Number(slider.value))); });
-    const el = h('div', { class: 'form' }, title, amount, h('p', {}, `On ${view.category}. You can go up to ${rupees(view.max)}.`), slider,
+    const el = h('div', { class: 'form' }, title, amount, h('p', {}, `On ${view.category}. You can go up to ${inPoints(view.max)}.`), slider,
       h('div', { class: 'row' },
         h('button', { onclick: () => set(0) }, 'Nothing'), h('button', { onclick: () => set(snap(view.max / 2)) }, 'Half'), h('button', { onclick: () => set(view.max) }, 'All in')),
       lock);
