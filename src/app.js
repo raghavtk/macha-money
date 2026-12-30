@@ -1,16 +1,14 @@
-// Serves the three screens and carries messages between them and the session.
+// The laptop server. It serves the three screens and carries their messages to the room.
 
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import qrcode from 'qrcode-generator';
 import { WebSocketServer } from 'ws';
-import { Refusal } from '../public/game/basics.js';
-import { Session } from '../public/game/session.js';
-import { hostView, phoneView, tvView } from '../public/game/views.js';
 import { loadContent, stampOf } from './content.js';
 import { isLoopback, lanAddresses } from './net.js';
+import { qrPath } from './qr.js';
+import { BEAT, Room } from './room.js';
 import { FileStore } from './store.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -24,7 +22,6 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
 };
-const BEAT = 3000;
 
 export async function startApp({
   port = 2027,
@@ -32,54 +29,28 @@ export async function startApp({
   data = join(ROOT, 'data'),
   log = console,
 } = {}) {
-  const clients = new Set();
   let addresses = lanAddresses();
   let actualPort = port;
 
-  const session = new Session({ store: new FileStore(data), onChange: () => broadcast() });
-
-  // -------------------------------------------------------------- views
-
-  const phonesByTeam = () => {
-    const count = {};
-    for (const { role, team } of clients) if (role === 'phone') count[team ?? 'none'] = (count[team ?? 'none'] ?? 0) + 1;
-    return count;
-  };
-
-  const joinInfo = () => {
-    const chosen = addresses.find(({ ip }) => ip === session.address) ?? addresses[0];
+  const joinInfo = ({ address }) => {
+    const chosen = addresses.find(({ ip }) => ip === address) ?? addresses[0];
     if (!chosen) return { url: null, qr: null, ip: null };
     const url = `http://${chosen.ip}:${actualPort}`;
     return { url, qr: qrPath(url), ip: chosen.ip };
   };
 
-  function describe() {
-    const tvs = [...clients].filter(({ role }) => role === 'tv');
-    const join = joinInfo();
-    const hostUrl = join.url ? `${join.url}/host#${session.hostKey}` : null;
-    return session.describe({
-      phones: phonesByTeam(),
-      join,
-      tvs: tvs.length,
-      tvSound: tvs.some(({ sound }) => sound),
-      hostLink: hostUrl && { url: hostUrl, qr: qrPath(hostUrl), addresses },
-    });
-  }
-
-  function viewFor(client, state) {
-    if (client.role === 'host') return hostView(state);
-    if (client.role === 'tv') return tvView(state);
-    return phoneView(state, client);
-  }
-
-  function broadcast() {
-    const state = describe();
-    for (const client of clients) if (client.role) send(client, { type: 'view', view: viewFor(client, state) });
-  }
-
-  const send = (client, message) => {
-    if (client.socket.readyState === 1) client.socket.send(JSON.stringify(message));
-  };
+  const room = new Room({
+    store: new FileStore(data),
+    log,
+    links(session) {
+      const join = joinInfo(session);
+      const url = join.url && `${join.url}/host#${session.hostKey}`;
+      return { join, hostLink: url && { url, qr: qrPath(url), addresses } };
+    },
+    // On the laptop itself the host needs no key. Anywhere else, the key is in the code under More.
+    refuse: (client, { role, key }) => (role === 'host' && !client.local && key !== room.session.hostKey ? {} : null),
+  });
+  const { session } = room;
 
   // -------------------------------------------------------------- files
 
@@ -123,69 +94,26 @@ export async function startApp({
   });
 
   sockets.on('connection', (socket, request) => {
-    const local = isLoopback(request.socket.remoteAddress) && isLocalName(request.headers.host);
-    const client = { socket, role: null, id: null, team: null, sound: false, alive: true };
-    clients.add(client);
-    socket.on('pong', () => { client.alive = true; });
+    const client = room.join({
+      local: isLoopback(request.socket.remoteAddress) && isLocalName(request.headers.host),
+      send: (text) => socket.readyState === 1 && socket.send(text),
+      drop: () => socket.terminate(),
+      nudge: () => socket.ping(),
+    });
+    socket.on('pong', () => { client.quiet = 0; });
     socket.on('error', () => {});
-    socket.on('close', () => {
-      clients.delete(client);
-      if (client.role) broadcast();
-    });
-    socket.on('message', (raw) => {
-      client.alive = true;
-      let message;
-      try {
-        message = JSON.parse(raw);
-      } catch {
-        return;
-      }
-      if (typeof message !== 'object' || message === null) return;
-      try {
-        receive(client, message, local);
-      } catch (error) {
-        if (!(error instanceof Refusal)) log.error(error);
-        send(client, { type: 'refused', message: error instanceof Refusal ? error.message : 'That did not work. Try again.' });
-      }
-    });
+    socket.on('close', () => room.leave(client));
+    socket.on('message', (text) => room.hear(client, text));
   });
-
-  function receive(client, message, local) {
-    if (message.type === 'hello') {
-      if (message.role === 'host' && !local && message.key !== session.hostKey) {
-        return send(client, { type: 'denied' });
-      }
-      client.role = ['host', 'tv'].includes(message.role) ? message.role : 'phone';
-      client.id = String(message.client ?? '').slice(0, 40) || null;
-      client.team = session.game.teams.some(({ id }) => id === message.team) ? message.team : null;
-      client.sound = Boolean(message.sound);
-      return broadcast();
-    }
-    if (client.role === 'host') return session.host(message);
-    if (client.role === 'phone') return session.phone(client, message);
-    if (client.role === 'tv' && message.type === 'sound') {
-      client.sound = Boolean(message.on);
-      return broadcast();
-    }
-    return undefined;
-  }
 
   // -------------------------------------------------------------- upkeep
 
   const beat = setInterval(() => {
-    for (const client of clients) {
-      if (!client.alive) {
-        client.socket.terminate();
-        continue;
-      }
-      client.alive = false;
-      client.socket.ping();
-      send(client, { type: 'beat' });
-    }
+    room.beat();
     const latest = lanAddresses();
     if (JSON.stringify(latest) !== JSON.stringify(addresses)) {
       addresses = latest;
-      broadcast();
+      room.broadcast();
     }
   }, BEAT);
 
@@ -213,17 +141,17 @@ export async function startApp({
     server.listen(port, '0.0.0.0', resolve);
   });
   actualPort = server.address().port;
-  broadcast();
+  room.broadcast();
 
   return {
     port: actualPort,
     session,
-    links: () => ({ tv: `http://localhost:${actualPort}/tv`, host: `http://localhost:${actualPort}/host`, phones: joinInfo().url }),
+    links: () => ({ tv: `http://localhost:${actualPort}/tv`, host: `http://localhost:${actualPort}/host`, phones: joinInfo(session).url }),
     async stop() {
       clearInterval(beat);
       clearInterval(watch);
       session.stop();
-      for (const { socket } of clients) socket.terminate();
+      for (const client of room.clients) client.drop();
       sockets.close();
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
@@ -248,18 +176,3 @@ function sameHost(origin, host) {
 }
 
 const isLocalName = (host = '') => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
-
-/** A QR code as one SVG path on a grid of modules, so the page can style it. */
-const qrCache = new Map();
-function qrPath(text) {
-  if (!qrCache.has(text)) {
-    const code = qrcode(0, 'M');
-    code.addData(text);
-    code.make();
-    const size = code.getModuleCount();
-    let path = '';
-    for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) if (code.isDark(y, x)) path += `M${x} ${y}h1v1h-1z`;
-    qrCache.set(text, { size, path });
-  }
-  return qrCache.get(text);
-}
