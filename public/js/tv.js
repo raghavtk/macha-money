@@ -69,7 +69,8 @@ const team = (id) => view.teams.find((t) => t.id === id);
 // ---------------------------------------------------------------- moments
 
 function react(cue) {
-  sound.play(cue.kind === 'open' && arriving ? arriving.name : cue.kind, Number(cue.team));
+  // A transition is something to watch, so it is silent.
+  if (!arriving) sound.play(cue.kind, Number(cue.team));
   const who = cue.team && team(cue.team);
 
   if (cue.kind === 'wrong') {

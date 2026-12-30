@@ -2,8 +2,8 @@
 // ticket leaves the board, something takes over the screen, and the question is
 // there when it clears. They only move, fade and clip, so they stay smooth.
 //
-// To add one: write a function below, add its name to TRANSITIONS in
-// game/questions.js, and add a sound with the same name in sound.js if you like.
+// To add one: write a function below and add its name to TRANSITIONS in
+// game/questions.js.
 
 import { h, num, paper } from './dom.js';
 
@@ -74,7 +74,7 @@ export function transition(stage, { scene, board, clue }) {
     under.remove();
   };
   const timer = setTimeout(stop, end + 40);
-  return { name, stop };
+  return { stop };
 }
 
 /** The middle and the size of the clicked ticket. It leaves a stub behind. */
