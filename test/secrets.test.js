@@ -68,7 +68,7 @@ test('the stakes round keeps dates and the right order off the TV and phones, an
   assert.deepEqual([...tv.view.stakes.items.map(({ name }) => name)].sort(), inOrder);
   assert.notDeepEqual(tv.view.stakes.items.map(({ name }) => name), inOrder);
   for (const player of [tv, ...Object.values(phones)]) assert.deepEqual(leaked(player), []);
-  for (const player of [tv, phones[2]]) assert.equal(player.heard.includes('137'), false);
+  for (const player of [tv, phones[2]]) assert.doesNotMatch(player.heard, /(?<!\d)137(?!\d)/); // Alone, because a time can contain it too.
   await host.act('buzz', { team: '1' });
   await tv.until((view) => view.stakes.stake === 137);
   await host.act('wrong');
