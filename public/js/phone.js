@@ -141,12 +141,14 @@ const SCREENS = {
     let dragging = false;
     const title = h('h1');
     const amount = h('div', { class: 'amount' });
-    const lock = h('button', { class: 'lock', onclick: () => line.send({ type: 'ready', on: !view.ready }) });
+    const lock = h('button', { class: 'lock', onclick: () => { settle(); line.send({ type: 'ready', on: !view.ready }); } });
     const slider = h('input', { type: 'range', min: '0', max: String(view.max), step: view.max % 100 ? '1' : '100', 'aria-label': 'Your stake' });
     const show = (wager) => { slider.value = wager; amount.textContent = num(wager); };
     const set = (wager) => { show(wager); line.send({ type: 'wager', amount: wager }); };
     slider.addEventListener('input', () => { dragging = true; amount.textContent = num(snap(Number(slider.value))); });
-    slider.addEventListener('change', () => { dragging = false; set(snap(Number(slider.value))); });
+    // Some phones miss the end of a drag, so locking in also sends the number on the screen.
+    const settle = () => { if (dragging) { dragging = false; set(snap(Number(slider.value))); } };
+    slider.addEventListener('change', () => { dragging = true; settle(); });
     const el = h('div', { class: 'form' }, title, amount, h('p', {}, `On ${view.category}. You can go up to ${inPoints(view.max)}.`), slider,
       h('div', { class: 'row' },
         h('button', { onclick: () => set(0) }, 'Nothing'), h('button', { onclick: () => set(snap(view.max / 2)) }, 'Half'), h('button', { onclick: () => set(view.max) }, 'All in')),
