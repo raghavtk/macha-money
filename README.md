@@ -184,6 +184,7 @@ A category file looks like this:
   | `punchline` | `punchline`, shown after the answer |
 
 - A category can also have `timerSeconds`, `highlight` (letters to light up in each answer), `hostRule` (a rule only the host sees) and, with punchlines, `secretTitle` and `punchlineBonus`.
+- `transition` is optional. It is how the category's questions arrive on the TV: `rocket`, `capsule`, `gossip`, `tear`, `metro`, `crash`, `doubles`, `book`, `digits`, `star`, `feed`, `doors` or `rum`. Without it, the format or the title decides, so a new category always gets one. The next thing the host does skips to the question. Browsers that are set to reduce motion show the question straight away.
 
 ### Change the rounds
 

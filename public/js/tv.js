@@ -7,6 +7,7 @@ import { $, calm, colourOf, fit, h, hexOf, keep, nextYear, num, paper, qrSvg, sh
 import { askForCode, closeGate } from './gate.js';
 import { Led, ledFonts } from './led.js';
 import { sound } from './sound.js';
+import { transition } from './transitions.js';
 
 const stage = $('#stage');
 const body = $('#body');
@@ -17,6 +18,7 @@ let clockOffset = 0;
 let lastCue = null;
 let scene = { key: null };
 let flash = null;
+let arriving = null;
 let led;
 let line;
 
@@ -67,7 +69,7 @@ const team = (id) => view.teams.find((t) => t.id === id);
 // ---------------------------------------------------------------- moments
 
 function react(cue) {
-  sound.play(cue.kind, Number(cue.team));
+  sound.play(cue.kind === 'open' && arriving ? arriving.name : cue.kind, Number(cue.team));
   const who = cue.team && team(cue.team);
 
   if (cue.kind === 'wrong') {
@@ -373,12 +375,17 @@ function drawScene(cue) {
   const name = view.ready ? view.phase : 'closed';
   stage.dataset.scene = name;
   const { key, build, update } = SCENES[name]();
+  // Whatever the host does next skips to the end of the transition.
+  if (scene.key !== key || (cue && cue.kind !== 'open')) {
+    arriving?.stop();
+    arriving = null;
+  }
   if (scene.key !== key) {
-    const from = scene.name;
+    const before = scene;
     const el = h('div', { class: `scene ${name}` });
     body.replaceChildren(el);
     scene = { key, name, el };
-    build(el, { from, cue });
+    build(el, { before, cue });
   }
   update?.(scene.el, cue);
 }
@@ -441,14 +448,16 @@ const SCENES = {
 
   clue: () => ({
     key: view.clue ? `clue:${view.clue.id}:${view.clue.prompt}:${view.clue.spare}` : 'clue:none',
-    build(el, { from, cue }) {
+    build(el, { before, cue }) {
       const { clue } = view;
       if (!clue) return el.append(h('div', { class: 'missing' }, 'This clue has gone.'));
       el.classList.add(clue.format === 'script' ? 'gossip' : 'plain');
       const ticket = h('div', { class: 'ticket', style: { '--paper': paper(clue.row) } }, (BODIES[clue.format] ?? BODIES.text)(clue));
       el.append(ticket);
       ticket.querySelectorAll('[data-fit]').forEach((box) => fit(box, Number(box.dataset.fit)));
-      if (cue?.kind === 'open' && !calm()) flyIn(ticket, clue, from);
+      if (cue?.kind !== 'open' || calm()) return undefined;
+      if (before.name === 'board') arriving = transition(stage, { scene: el, board: before.el, clue });
+      else ticket.animate([{ transform: 'translateY(-500px) rotate(5deg)' }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(.2,.75,.3,1)' });
       return undefined;
     },
     update(el, cue) {
@@ -491,22 +500,6 @@ const SCENES = {
 
   winner: () => ({ key: 'winner', build() {} }),
 };
-
-/** The ticket tears off its pad and flies to the middle. */
-function flyIn(ticket, clue, from) {
-  const cols = view.board.columns.length;
-  const width = (1840 - 16 * (cols - 1)) / cols;
-  const x = 40 + clue.column * (width + 16) + width / 2 - 960;
-  const y = 312 + clue.row * 111 + 50 - 520;
-  const start = from === 'board'
-    ? `translate(${x}px, ${y}px) scale(${width / 1720}, .15) rotate(-7deg)`
-    : 'translateY(-500px) rotate(5deg)';
-  ticket.animate([
-    { transform: start, transformOrigin: '50% 50%' },
-    { transform: 'scale(1.03) rotate(.8deg)', transformOrigin: '50% 50%', offset: 0.72 },
-    { transform: 'none', transformOrigin: '50% 50%' },
-  ], { duration: 360, easing: 'cubic-bezier(.2,.75,.3,1)' });
-}
 
 // ---------------------------------------------------------------- clue formats
 

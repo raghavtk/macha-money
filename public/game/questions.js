@@ -22,6 +22,8 @@ const FORMATS = {
 };
 
 const GROUPS = ['pokemon', 'pharmacy'];
+/** How a question can arrive on the TV. They are in js/transitions.js. */
+export const TRANSITIONS = ['rocket', 'capsule', 'gossip', 'tear', 'metro', 'crash', 'doubles', 'book', 'digits', 'star', 'feed', 'doors', 'rum'];
 const SHOW = 'show.json';
 const STAKES = 'stakes.json';
 const RAPID = 'rapid-fire.json';
@@ -141,6 +143,7 @@ function checkCategory(category, file, problems, warnings) {
   for (const key of ['timerSeconds', 'punchlineBonus']) {
     if (category[key] !== undefined && !isPositive(category[key])) say(`"${key}" should be a number above 0.`);
   }
+  if (category.transition !== undefined && !TRANSITIONS.includes(category.transition)) say(`"transition" is "${category.transition}". It should be one of ${TRANSITIONS.join(', ')}.`);
   if (category.highlight !== undefined && !isText(category.highlight)) say('"highlight" should be the letters to light up.');
   if (category.spares !== undefined && !Array.isArray(category.spares)) return void say('"spares" should be a list.');
   if (!Array.isArray(category.clues) || category.clues.length === 0) return void say('"clues" needs at least one question.');

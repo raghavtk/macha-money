@@ -71,6 +71,7 @@ function tvClue(content, game, now) {
   const view = {
     id: clue.id,
     column,
+    transition: category.transition,
     row: columns[column]?.clues.findIndex((c) => c.points === clue.points) ?? 0,
     title: titleFor(game, category),
     rule: category.rule ?? '',

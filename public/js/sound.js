@@ -92,10 +92,85 @@ const horn = (at, length, pitch = 1, gain = 0.13) => {
   for (const frequency of [311, 392, 466]) tone(at, frequency * pitch, length, { type: 'sawtooth', gain, attack: 0.015 });
 };
 
+const thud = (at, gain = 0.6) => {
+  tone(at, 130, 0.16, { to: 45, gain });
+  noise(at, 0.07, { from: 420, to: 160, gain: gain * 0.6, type: 'lowpass' });
+};
+
 const EFFECTS = {
   open(at) {
     noise(at, 0.13, { from: 1400, to: 6500, gain: 0.35 });
     tone(at + 0.12, 150, 0.12, { to: 60, gain: 0.45 });
+  },
+  // One for each transition in transitions.js, in time with what is on the screen.
+  rocket(at) {
+    tone(at + 0.08, 420, 0.38, { to: 2600, gain: 0.12 });
+    [0.45, 0.54, 0.6, 0.66].forEach((after, i) => noise(at + after, 0.5, { from: 1100 - i * 120, to: 90, gain: i ? 0.25 : 0.5, type: 'lowpass' }));
+    for (let i = 0; i < 9; i += 1) noise(at + 0.72 + i * 0.05, 0.03, { from: 5200, gain: 0.16, q: 5 });
+  },
+  capsule(at) {
+    tone(at, 90, 0.48, { to: 190, type: 'triangle', gain: 0.35 });
+    noise(at + 0.66, 0.05, { from: 2600, gain: 0.6, q: 2 });
+    tone(at + 0.66, 520, 0.12, { to: 180, gain: 0.4 });
+    for (let i = 0; i < 14; i += 1) tone(at + 0.78 + i * 0.035, 1500 + ((i * 370) % 1300), 0.05, { gain: 0.09 });
+  },
+  gossip(at) {
+    noise(at, 0.12, { from: 6000, gain: 0.3, q: 1.5 });
+    noise(at + 0.14, 0.2, { from: 7500, to: 5000, gain: 0.25, q: 1.5 });
+    for (let i = 0; i < 14; i += 1) tone(at + 0.18 + i * 0.027, 300 + ((i * 190) % 420), 0.07, { to: 460 + ((i * 230) % 500), type: 'triangle', gain: 0.16 });
+  },
+  tear(at) {
+    for (let i = 0; i < 9; i += 1) noise(at + i * 0.026, 0.05, { from: 1500 + i * 420, gain: 0.3, q: 1.4 });
+    noise(at + 0.22, 0.3, { from: 3200, to: 500, gain: 0.25 });
+    thud(at + 0.71);
+  },
+  metro(at) {
+    [660, 830].forEach((f, i) => tone(at + i * 0.16, f, 0.3, { type: 'triangle', gain: 0.22 }));
+    noise(at + 0.46, 0.34, { from: 250, to: 1900, gain: 0.45, q: 0.8 });
+    noise(at + 0.8, 0.36, { from: 1700, to: 180, gain: 0.45, q: 0.8 });
+    horn(at + 0.52, 0.32, 1.25, 0.07);
+  },
+  crash(at) {
+    for (let i = 0; i < 9; i += 1) tone(at + i * 0.05, 262 * 1.122 ** i, 0.09, { type: 'triangle', gain: 0.2 });
+    tone(at + 0.68, 700, 0.55, { to: 70, type: 'sawtooth', gain: 0.14 });
+    for (let i = 0; i < 6; i += 1) thud(at + 0.95 + i * 0.05, 0.22);
+  },
+  doubles(at) {
+    for (let i = 0; i < 6; i += 1) for (const ratio of [1, 1.5]) tone(at + 0.06 + i * 0.088, 220 * 2 ** (i / 2.4) * ratio, 0.09, { type: 'triangle', gain: 0.17 });
+    noise(at + 0.7, 0.42, { from: 5000, to: 600, gain: 0.25 });
+  },
+  book(at) {
+    noise(at + 0.1, 0.24, { from: 300, to: 900, gain: 0.2 });
+    thud(at + 0.36, 0.8);
+    [196, 247, 294].forEach((f) => tone(at + 0.44, f, 0.6, { type: 'triangle', gain: 0.1 }));
+    noise(at + 0.92, 0.34, { from: 900, to: 3800, gain: 0.22, q: 0.7 });
+  },
+  digits(at) {
+    for (let i = 0; i < 24; i += 1) noise(at + i * 0.042, 0.018, { from: 2200 + (i % 4) * 500, gain: 0.26, q: 6 });
+    bell(at + 0.98, 1.3, 0.2);
+  },
+  star(at) {
+    for (let i = 0; i < 5; i += 1) tone(at + 0.12 + i * 0.045, 880 + i * 120, 0.08, { type: 'triangle', gain: 0.16 });
+    bell(at + 0.48, 1.4, 0.22);
+    for (let i = 0; i < 4; i += 1) tone(at + 0.56 + i * 0.05, 620 - i * 70, 0.3, { to: 120, type: 'triangle', gain: 0.15 });
+    tone(at + 1.04, 480, 0.28, { to: 90, type: 'triangle', gain: 0.24 });
+  },
+  feed(at) {
+    for (let i = 0; i < 4; i += 1) noise(at + 0.04 + i * 0.235, 0.15, { from: 700, to: 4200, gain: 0.32, q: 1.2 });
+    tone(at + 0.34, 760, 0.07, { to: 1100, gain: 0.2 });
+    tone(at + 0.42, 1100, 0.1, { to: 1500, gain: 0.2 });
+    thud(at + 1, 0.4);
+  },
+  doors(at) {
+    noise(at, 0.26, { from: 5200, to: 2600, gain: 0.26, q: 0.7, type: 'highpass' });
+    thud(at + 0.28, 0.6);
+    bell(at + 0.5, 0.84, 0.18);
+    noise(at + 0.86, 0.36, { from: 2600, to: 6000, gain: 0.24, q: 0.7, type: 'highpass' });
+  },
+  rum(at) {
+    for (let i = 0; i < 13; i += 1) tone(at + 0.08 + i * 0.045, 170 + i * 24 + (i % 3) * 45, 0.07, { to: 300 + i * 30, gain: 0.2 });
+    [2100, 3150].forEach((f) => tone(at + 0.6, f, 0.35, { gain: 0.12 }));
+    noise(at + 0.76, 0.45, { from: 900, to: 220, gain: 0.35, q: 1.2 });
   },
   // Each team's bell has its own pitch, so you can hear who got in.
   buzz(at, team) {
