@@ -5,7 +5,7 @@
 
 import { raceOf, worthTo } from './basics.js';
 import { buzzersOpen, clueKey, cluesLeft, findClue, sparesLeft, teamsLeft } from './game.js';
-import { answering, isShown, matchOf, nextInRapid, pointsFor, questionsOf, revealSteps, sameWords } from './rapid.js';
+import { answering, closest, isShown, matchOf, nextInRapid, pointsFor, questionsOf, revealSteps, sameWords } from './rapid.js';
 import { boardOf, boardsOf, neighbours, roundNow, roundsOf } from './rounds.js';
 import { allShown, countCorrect, cutsLast, knockOutChoices, labelOf, maxWager, stakesChoices, thingsToShow, unmarked } from './stakes.js';
 
@@ -372,7 +372,7 @@ function hostRapid({ content, game }) {
       const match = matchOf(question, text);
       const words = sameWords(text);
       const repeats = words ? teams.slice(0, k).filter((other) => sameWords(answers[other]?.[i] ?? '') === words) : [];
-      return { team, text, points: match?.points ?? 0, match: Boolean(match), repeats, shown: isShown(game, team, i) };
+      return { team, text, points: match?.points ?? 0, match: Boolean(match), repeats, shown: isShown(game, team, i), closest: words && !match ? closest(question, text) : [] };
     }),
   }));
   return {

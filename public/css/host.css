@@ -100,6 +100,9 @@ input { width: 100%; min-height: 48px; padding: 10px 14px 6px; border-radius: 10
 .said .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; font-weight: 800; } .said .line span { font-weight: 600; color: var(--soft); } .said .line .good { color: var(--go); }
 .said input:disabled { opacity: .6; }
 .repeat { padding: 7px 12px 4px; border-radius: 8px; background: var(--stop); color: #2c0402; font-weight: 700; }
+.count-as { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .count-as > span { color: var(--soft); font-weight: 600; margin-right: 2px; }
+.count-as button { min-height: 40px; padding: 8px 12px 5px; font-size: 16px; display: inline-flex; align-items: baseline; gap: 8px; } .count-as button b { color: var(--mustard); }
+.count-as button.likely { background: var(--cream); color: #1c0d02; } .count-as button.likely b { color: #7a4a00; } .count-as small { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .earlier { padding: 10px 14px 7px; border-radius: 10px; background: var(--panel); border-left: 10px solid var(--c); font-size: 19px; } .earlier b { font-size: 25px; }
 .jumps { display: flex; flex-wrap: wrap; gap: 6px; } .jumps button { min-width: 54px; } .jumps button[aria-pressed=true] { background: var(--cream); color: #1c0d02; opacity: 1; } .jumps button.has::after { content: ' ✓'; }
 .entry .line button { min-height: 40px; padding: 8px 14px 4px; font-size: 16px; }

@@ -395,9 +395,14 @@ function answerBox(i, said, next) {
   input.addEventListener('input', (event) => event.inputType === 'insertReplacementText' && input.blur());
   let status = h('span', {}, 'No answer');
   if (said.text) status = said.match ? h('span', { class: 'good' }, inPoints(said.points)) : h('span', {}, 'Not on the survey, 0');
+  // Not word for word on the survey: the host decides whether it means one of them.
+  const countAs = !said.shown && said.closest.length > 0 && h('div', { class: 'count-as' }, h('span', {}, 'Count it as:'),
+    said.closest.map(({ answer, points, likely }) => h('button', { class: likely ? 'likely' : '', onclick: () => save(answer) },
+      answer, h('b', {}, num(points)), likely && h('small', {}, 'likely'))));
   return h('div', { class: `said ${next ? 'next' : ''}`, style: teamStyle(t) },
     h('div', { class: 'line' }, t.name, said.shown ? h('span', {}, 'On the TV, ', status) : status),
     input,
+    countAs,
     said.repeats.length > 0 && h('p', { class: 'repeat' }, `Same as ${said.repeats.map((id) => team(id).name).join(' and ')}`));
 }
 

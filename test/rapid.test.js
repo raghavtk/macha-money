@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { closest } from '../public/game/rapid.js';
 import { scores, startedGame } from './helpers.js';
 import { quiz } from './quiz.js';
 
@@ -70,6 +71,30 @@ test('a finale from zero starts the teams still playing at 0, lets the lower one
 
   while (host.view.phase !== 'board') await host.undo();
   assert.deepEqual(scores(host.view), { 1: 500, 2: -100, 3: 300 }, 'undo brings the board scores back');
+});
+
+test('words that are close to a survey answer are offered first, for the host to decide', () => {
+  const question = (...answers) => ({ answers: answers.map((answer, i) => ({ answer, points: 40 - i })) });
+  const first = (q, text) => closest(q, text)[0];
+  const breakfast = question('Eggs', 'Bacon', 'Sausage', 'Potatoes/Hash Browns', 'Juice');
+  assert.deepEqual(first(breakfast, 'potato'), { answer: 'Potatoes/Hash Browns', points: 37, likely: true });
+  assert.equal(first(breakfast, 'scrambled egg').answer, 'Eggs');
+  assert.equal(first(breakfast, 'sausages').likely, true);
+  assert.equal(first(question('Brush teeth', 'Check your outfit'), 'outfits').answer, 'Check your outfit');
+  assert.equal(first(question('Nurse', 'Check phone'), 'phone').answer, 'Check phone');
+  assert.equal(first(breakfast, 'Fruit salad').likely, false, 'nothing close is still offered, but not as likely');
+  assert.equal(closest(breakfast, 'anything').length, 5, 'every survey answer is there to choose');
+});
+
+test('the host sees what a near miss could count as, and one tap gives the points', async (t) => {
+  const { host } = await atRapidFire(t);
+  await playTurn(host);
+  await host.say('2', 0, 'hidden tops 1');
+  const [said] = host.view.rapid.questions[0].said;
+  assert.deepEqual([said.points, said.closest[0].answer, said.closest[0].likely], [0, 'hidden Top 1', true]);
+  await host.say('2', 0, said.closest[0].answer);
+  assert.deepEqual(host.view.rapid.questions[0].said[0].points, 40);
+  assert.deepEqual(host.view.rapid.questions[0].said[0].closest, [], 'a match needs no help');
 });
 
 test('a typed answer matches the survey whatever its case, spaces or punctuation', async (t) => {

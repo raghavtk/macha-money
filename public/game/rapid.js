@@ -50,6 +50,41 @@ export function matchOf(question, text) {
   return question.answers.find(({ answer }) => waysToSay(answer).includes(words)) ?? null;
 }
 
+// For words that are close but not the same, the host decides. These only put the likely ones first.
+const stem = (word) => word.replace(/ies$/, 'y').replace(/(?<=[^aeiou])es$|(?<=[^s])s$/, '');
+const wordsOf = (text) => text.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).map(stem);
+const sameRoot = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)));
+
+function editDistance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j += 1) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+/** How alike two answers are, from 0 to 1: shared words, or near enough the same spelling. */
+function likeness(said, answer) {
+  const [ours, theirs] = [wordsOf(said), wordsOf(answer)];
+  if (!ours.length || !theirs.length) return 0;
+  const shared = ours.filter((word) => theirs.some((other) => sameRoot(word, other))).length;
+  const [a, b] = [ours.join(''), theirs.join('')];
+  return Math.max(shared / Math.max(ours.length, theirs.length), 1 - editDistance(a, b) / Math.max(a.length, b.length));
+}
+
+/** Every survey answer, the likeliest first, for words that are not on the survey as they stand. */
+export function closest(question, text) {
+  return question.answers
+    .map(({ answer, points }) => {
+      const score = Math.max(...[answer, ...answer.split('/')].map((way) => likeness(text, way)));
+      return { answer, points, likely: score >= 0.5, score };
+    })
+    .sort((a, b) => b.score - a.score || b.points - a.points)
+    .map(({ score, ...rest }) => rest);
+}
+
 /** The teams whose answers can be typed in: those that have played, and the one playing now. */
 export function answering(game) {
   const { done, turn } = game.rapid;
