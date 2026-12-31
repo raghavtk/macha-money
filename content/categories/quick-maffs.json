@@ -1,0 +1,29 @@
+{
+  "title": "Quick Maffs",
+  "rule": "No phones, 30 seconds.",
+  "format": "text",
+  "timerSeconds": 30,
+  "transition": "digits",
+  "clues": [
+    {
+      "prompt": "9 × 7 − 13",
+      "answer": "50"
+    },
+    {
+      "prompt": "Sum of 1 to 20",
+      "answer": "210"
+    },
+    {
+      "prompt": "Beers are ₹350. You had three, Vinay had five, and Vinay says “just split it equally”. How much did you overpay?",
+      "answer": "₹350"
+    },
+    {
+      "prompt": "Eight people, ₹12,000. Two didn’t drink, so they pay ₹900 each. What does each drinker pay?",
+      "answer": "₹1,700"
+    },
+    {
+      "prompt": "Old Monk is ₹90 for 30 ml, buy one get one free. You drank six 60 ml pegs. What do you owe?",
+      "answer": "₹540"
+    }
+  ]
+}

@@ -3,12 +3,7 @@ node_modules/
 # The game in progress, including the host key.
 data/
 
-# The answers. This repo is public, so keep the questions out of it.
-# If the repo becomes private, delete the next lines to back them up here.
-# Rapid Fire and the stakes question are the exception: they are meant to be shared.
-content/*
-!content/rapid-fire.json
-!content/stakes.json
+# The questions are in content/, answers included, on purpose.
 
 .claude/
 

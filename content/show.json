@@ -1,0 +1,58 @@
+{
+  "title": "Macha Money",
+  "event": "New Year’s Eve 2026",
+  "rounds": [
+    {
+      "type": "board",
+      "id": "board-1",
+      "name": "Board 1",
+      "points": [
+        100,
+        200,
+        300,
+        400,
+        500
+      ],
+      "categories": [
+        "happy-new-year",
+        "pokemon-or-paracetamol",
+        "box-office-samaachara",
+        "before-and-after",
+        "common-bonds",
+        "startups"
+      ]
+    },
+    {
+      "type": "board",
+      "id": "board-2",
+      "name": "Board 2",
+      "points": [
+        200,
+        400,
+        600,
+        800,
+        1000
+      ],
+      "categories": [
+        "dd-party",
+        "bofa-deez",
+        "quick-maffs",
+        "google-review-hero",
+        "doomscrollin",
+        "old-monk"
+      ]
+    },
+    {
+      "type": "stakes",
+      "id": "last-stakes",
+      "name": "The Last Stakes",
+      "knockOut": true,
+      "question": "headlines-2026"
+    },
+    {
+      "type": "rapid",
+      "id": "rapid-fire",
+      "name": "Rapid Fire"
+    }
+  ]
+}

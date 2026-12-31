@@ -1,0 +1,34 @@
+{
+  "title": "D-D party",
+  "rule": "Every answer has a double letter in it.",
+  "format": "letters",
+  "transition": "doubles",
+  "clues": [
+    {
+      "prompt": "It says two minutes. It has never once taken two minutes.",
+      "answer": "Maggi",
+      "letters": "GG"
+    },
+    {
+      "prompt": "The masked bandit that raids bins",
+      "answer": "Raccoon",
+      "letters": "CC OO"
+    },
+    {
+      "prompt": "Commonly misspelt: what you feel when you misspell it",
+      "answer": "Embarrassment",
+      "letters": "RR SS"
+    },
+    {
+      "prompt": "The online show where the DJ plays and the crowd stands behind them, trying to look cool on camera",
+      "answer": "Boilerroom",
+      "letters": "OO",
+      "hostNote": "As one word, it has RR too."
+    },
+    {
+      "prompt": "The trend where guys chew rock-hard gum and hit their own jaw to get hotter",
+      "answer": "Looksmaxxing",
+      "letters": "OO XX"
+    }
+  ]
+}

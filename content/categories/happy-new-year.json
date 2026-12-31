@@ -1,0 +1,29 @@
+{
+  "title": "Happy New Year",
+  "rule": "You can spell every answer using only the letters in HAPPY NEW YEAR.",
+  "format": "text",
+  "clues": [
+    {
+      "prompt": "He has one son and zero trust. He catches the boy up at night, interrogates him about sugar, then makes him open his mouth for inspection. What does Johny call this man?",
+      "answer": "Papa"
+    },
+    {
+      "prompt": "You’re forty minutes into a meeting that should have been an email. One guy does this. Then the woman next to him does it, and within a minute the whole room has caught it. Nobody is sick. What did they all do?",
+      "answer": "Yawn"
+    },
+    {
+      "prompt": "It comes in a giant tub, costs more than your groceries and tastes like chocolate-flavoured chalk.",
+      "answer": "Whey",
+      "hostNote": "If they say protein, ask which kind. It has to fit the letters."
+    },
+    {
+      "prompt": "You’re at a wedding with twenty food counters. There’s mutton, there’s chicken, there’s fish. But you’re a vegetarian, and one item comes to your rescue.",
+      "answer": "Paneer"
+    },
+    {
+      "prompt": "You bought the gift ten minutes before the party. Now you’re on the floor with too little paper, no scissors and half a roll of tape, trying to cover it so nobody can tell it’s a pressure cooker. A six-letter, fancier version of what you’re already thinking of.",
+      "answer": "Enwrap",
+      "hostNote": "If they say wrap, tell them it needs two more letters."
+    }
+  ]
+}

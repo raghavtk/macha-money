@@ -1,0 +1,58 @@
+{
+  "title": "Box Office Samaachara",
+  "rule": "Name the film. Buzz in at any point.",
+  "hostRule": "Read it like an aunty on the phone. They can buzz in at any point.",
+  "format": "script",
+  "clues": [
+    {
+      "prompt": "Which film?",
+      "answer": "The Lion King",
+      "script": [
+        "Father died in a stampede, and the uncle told that small boy it was his fault.",
+        "So he ran away from home. Didn’t tell anyone, not even his mother.",
+        "Now he’s living in the jungle with a pig and some rat fellow.",
+        "Eating insects! No job, no rules, no worries, it seems."
+      ]
+    },
+    {
+      "prompt": "Which film?",
+      "answer": "Ramayana: Part One",
+      "script": [
+        "Stepmum cashed in an old promise,",
+        "and now the eldest son is off to the forest.",
+        "With his wife AND brother."
+      ]
+    },
+    {
+      "prompt": "Which film?",
+      "answer": "Finding Nemo",
+      "script": [
+        "Single father, very overprotective. Wife passed, only one son left.",
+        "First day of school the boy talks back and gets taken by strangers.",
+        "He ends up at some dentist’s place in Sydney.",
+        "The father goes all that way with a woman who can’t even remember his name."
+      ]
+    },
+    {
+      "prompt": "Which film?",
+      "answer": "Interstellar",
+      "script": [
+        "Left for work one day and told his daughter he’d be back.",
+        "Stopped somewhere for a few hours and missed 23 years of messages.",
+        "And I get angry when mine comes home at ten!",
+        "When he finally met her, she was an old lady and he hadn’t aged a day.",
+        "And who was behind her bookshelf that whole time? Him only."
+      ]
+    },
+    {
+      "prompt": "Which film?",
+      "answer": "Parasite",
+      "script": [
+        "First the son got a job there as tutor. Then the sister as art teacher.",
+        "Then they got the driver fired, then the housekeeper.",
+        "Whole family in one house, and madam has no idea they’re related.",
+        "And then they found out who was living downstairs."
+      ]
+    }
+  ]
+}

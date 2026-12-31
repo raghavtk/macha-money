@@ -104,6 +104,26 @@ test('problems in rapid fire and the stakes questions are spelled out', () => {
   assert.match(problemsAfter((f) => { f['stakes.json'].questions.length = 1; delete f['show.json'].rounds[1].question; }, knockOutQuiz()), /2 stakes rounds but only 1/);
 });
 
+test('a link can have three or four clues', () => {
+  const files = quiz();
+  files['categories/linking.json'].clues[1].parts = ['w', 'x', 'y', 'z'];
+  assert.equal(parse(files).ok, true);
+  assert.match(problemsAfter((f) => { f['categories/linking.json'].clues[1].parts = ['v', 'w', 'x', 'y', 'z']; }), /linking\.json, question 2.*3 or 4/);
+});
+
+test('letters can ask for more than one pair, and each one lights up in the answer', async (t) => {
+  const content = quiz();
+  content['categories/doubles.json'].clues[0].letters = 'EN DD';
+  assert.deepEqual(parse(content).warnings, []);
+  const { host, tv } = await startedGame(t, { content });
+  await host.act('round', { to: 'two' });
+  await host.open('doubles', 100);
+  await host.act('reveal');
+  const { clue } = await tv.until((view) => view.clue?.revealed);
+  assert.equal(clue.answer, 'hidden: hidden');
+  assert.deepEqual(clue.lit, [[2, 4], [4, 6], [10, 12], [12, 14]]);
+});
+
 test('a stakes question needs no category, because the teams never see one', () => {
   const files = knockOutQuiz();
   for (const question of files['stakes.json'].questions) delete question.category;

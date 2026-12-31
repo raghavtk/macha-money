@@ -1,0 +1,34 @@
+{
+  "title": "General Knowledge",
+  "secretTitle": "Bofa Deez",
+  "rule": "Just name it.",
+  "hostRule": "Every answer is a deez nuts joke. Reveal the answer, then land the punchline. The first team to say the punchline gets the bonus.",
+  "format": "punchline",
+  "clues": [
+    {
+      "prompt": "The country where you’d go on safari in the Masai Mara",
+      "answer": "Kenya",
+      "punchline": "Kenya fit deez nuts in your mouth?"
+    },
+    {
+      "prompt": "Shiny discs your uncle still keeps in the car",
+      "answer": "CDs",
+      "punchline": "CDeez nuts"
+    },
+    {
+      "prompt": "The green app that bought out Uber in Southeast Asia",
+      "answer": "Grab",
+      "punchline": "Grab deez nuts"
+    },
+    {
+      "prompt": "The flower that crashed the Dutch economy in 1637",
+      "answer": "Tulips",
+      "punchline": "Two lips on deez nuts"
+    },
+    {
+      "prompt": "The Las Vegas band leading the Billboard charts in 2014, with songs sung at every karaoke!",
+      "answer": "Imagine Dragons",
+      "punchline": "Imagine draggin’ deez nuts"
+    }
+  ]
+}

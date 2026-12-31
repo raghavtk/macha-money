@@ -1,0 +1,47 @@
+{
+  "title": "Before and After",
+  "rule": "Two things joined by a shared word in the middle.",
+  "format": "pair",
+  "clues": [
+    {
+      "prompt": "A pop star who writes about her exes + The sedan your Uber always turns out to be",
+      "parts": [
+        "A pop star who writes about her exes",
+        "The sedan your Uber always turns out to be"
+      ],
+      "answer": "Taylor Swift Dzire"
+    },
+    {
+      "prompt": "Walter White’s show + Puerto Rican superstar",
+      "parts": [
+        "Walter White’s show",
+        "Puerto Rican superstar"
+      ],
+      "answer": "Breaking Bad Bunny"
+    },
+    {
+      "prompt": "India’s streaming giant + Skywalker saga",
+      "parts": [
+        "India’s streaming giant",
+        "Skywalker saga"
+      ],
+      "answer": "JioHotstar Wars"
+    },
+    {
+      "prompt": "Host of the show that asks who his Bollywood guests are sleeping with + The boy who lived",
+      "parts": [
+        "Host of the show that asks who his Bollywood guests are sleeping with",
+        "The boy who lived"
+      ],
+      "answer": "Karan Joharry Potter"
+    },
+    {
+      "prompt": "Karnataka’s spicy rice and dal + The mall shop you can smell from 40 metres away",
+      "parts": [
+        "Karnataka’s spicy rice and dal",
+        "The mall shop you can smell from 40 metres away"
+      ],
+      "answer": "Bisi Bele Bath & Body Works"
+    }
+  ]
+}

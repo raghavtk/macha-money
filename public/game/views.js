@@ -439,12 +439,15 @@ function hostStakes({ content, game, drafts }) {
   };
 }
 
-function findAll(text, part) {
-  if (!part) return [];
+/** Where the letters are in the answer. "CC OO" finds both pairs. */
+function findAll(text, letters) {
+  if (!letters) return [];
   const found = [];
-  const [haystack, needle] = [text.toLowerCase(), part.toLowerCase()];
-  for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + needle.length)) {
-    found.push([at, at + needle.length]);
+  const haystack = text.toLowerCase();
+  for (const needle of letters.toLowerCase().split(/\s+/).filter(Boolean)) {
+    for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + needle.length)) {
+      found.push([at, at + needle.length]);
+    }
   }
-  return found;
+  return found.sort(([a], [b]) => a - b);
 }

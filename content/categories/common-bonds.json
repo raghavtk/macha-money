@@ -1,0 +1,53 @@
+{
+  "title": "Common Bonds",
+  "rule": "A few clues, one link.",
+  "format": "trio",
+  "clues": [
+    {
+      "prompt": "Dough, Pea, Coco",
+      "parts": [
+        "Dough",
+        "Pea",
+        "Coco"
+      ],
+      "answer": "Nut"
+    },
+    {
+      "prompt": "Key, Surf, Chess",
+      "parts": [
+        "Key",
+        "Surf",
+        "Chess"
+      ],
+      "answer": "Board"
+    },
+    {
+      "prompt": "Rain, Cross, El",
+      "parts": [
+        "Rain",
+        "Cross",
+        "El"
+      ],
+      "answer": "Bow"
+    },
+    {
+      "prompt": "Flap, Black, Hi",
+      "parts": [
+        "Flap",
+        "Black",
+        "Hi"
+      ],
+      "answer": "Jack"
+    },
+    {
+      "prompt": "Pine, Custard, Crab, Big",
+      "parts": [
+        "Pine",
+        "Custard",
+        "Crab",
+        "Big"
+      ],
+      "answer": "Apple"
+    }
+  ]
+}

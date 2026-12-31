@@ -16,7 +16,7 @@ const FORMATS = {
   sort: { clue: checkSort },
   script: { clue: checkScript },
   pair: { clue: checkParts(2) },
-  trio: { clue: checkParts(3) },
+  trio: { clue: checkParts(3, 4) },
   letters: { clue: checkLetters },
   punchline: { clue: checkPunchline },
   review: {},
@@ -187,10 +187,11 @@ function checkScript(clue, say) {
   }
 }
 
-function checkParts(count) {
+function checkParts(fewest, most = fewest) {
   return (clue, say) => {
     const found = Array.isArray(clue.parts) ? clue.parts.filter(isText).length : 0;
-    if (found !== count || clue.parts.length !== count) say(`"parts" needs ${count} pieces of text, but it has ${found}.`);
+    const fine = found === clue.parts?.length && found >= fewest && found <= most;
+    if (!fine) say(`"parts" needs ${fewest === most ? fewest : `${fewest} or ${most}`} pieces of text, but it has ${found}.`);
   };
 }
 
@@ -305,4 +306,5 @@ const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const isPositive = (value) => typeof value === 'number' && Number.isFinite(value) && value > 0;
-const contains = (text, part) => text.toLowerCase().includes(part.toLowerCase());
+/** "CC OO" asks for both pairs, in any place. */
+const contains = (text, letters) => letters.toLowerCase().split(/\s+/).filter(Boolean).every((part) => text.toLowerCase().includes(part));

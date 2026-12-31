@@ -523,6 +523,8 @@ const heading = (clue) => h('header', {},
 const sheet = (clue, ...ask) => h('div', { class: 'sheet paper torn' }, heading(clue), ...ask);
 const box = (max, text, cls = 'prompt') => h('div', { class: `fitbox ${cls}`, data: { fit: max } }, h('span', {}, text));
 
+const LINK_COLOURS = ['#c4161c', '#1f6fd0', '#0a7443', '#b35c00'];
+
 const BODIES = {
   text: (clue) => sheet(clue, h('div', { class: 'ask' }, box(150, clue.prompt))),
   letters: (clue) => sheet(clue, h('div', { class: 'ask letters' }, h('div', { class: 'route' }, clue.letters), box(112, clue.prompt))),
@@ -532,12 +534,15 @@ const BODIES = {
   pair: (clue) => h('div', { class: 'halves' },
     h('div', { class: 'paper' }, h('header', {}, h('h2', { data: { title: clue.title } }, clue.title), h('p', {}, clue.rule)), box(104, clue.parts[0])),
     h('div', { class: 'paper' }, h('header', { class: 'end' }, h('div', { class: 'fare' }, num(clue.points))), box(104, clue.parts[1]))),
-  trio: (clue) => sheet(clue, h('div', { class: 'ask links' },
+  trio: (clue) => sheet(clue, h('div', { class: 'ask links', style: { '--n': clue.parts.length } },
     h('ul', {}, clue.parts.map((part) => h('li', {}, h('span', { data: { part: '' } }, part)))),
     h('svg', { viewBox: '0 0 520 420', preserveAspectRatio: 'xMaxYMid meet' },
-      h('path', { svg: true, d: 'M0 70h110q60 0 90 50l70 90h90', stroke: '#c4161c' }),
-      h('path', { svg: true, d: 'M0 210h360', stroke: '#1f6fd0' }),
-      h('path', { svg: true, d: 'M0 350h110q60 0 90-50l70-90h90', stroke: '#0a7443' }),
+      // One line from each clue into the hub, wherever the clue sits.
+      clue.parts.map((_, i) => {
+        const y = (420 * (i + 0.5)) / clue.parts.length;
+        const rise = 210 - y;
+        return h('path', { svg: true, d: `M0 ${y}h110q60 0 90 ${rise * (5 / 14)}l70 ${rise * (9 / 14)}h90`, stroke: LINK_COLOURS[i % LINK_COLOURS.length] });
+      }),
       h('circle', { svg: true, class: 'hub', cx: 400, cy: 210, r: 104 }),
       h('text', { svg: true, class: 'mark', x: 400, y: 264 }, '?')))),
   review: (clue) => sheet(clue, h('div', { class: 'ask review' }, h('div', { class: 'slip' },

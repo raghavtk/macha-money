@@ -1,0 +1,28 @@
+{
+  "title": "Old Monk",
+  "rule": "Every answer contains RUM.",
+  "format": "text",
+  "highlight": "rum",
+  "clues": [
+    {
+      "prompt": "Sambar’s favourite long vegetable",
+      "answer": "Drumstick"
+    },
+    {
+      "prompt": "A card that beats all the others, or THE man who thinks he does",
+      "answer": "Trump"
+    },
+    {
+      "prompt": "The Koramangala mall nobody calls by its new name",
+      "answer": "Forum"
+    },
+    {
+      "prompt": "The daily meeting where you lie about what you did yesterday and talk about things you won’t do today",
+      "answer": "Scrum"
+    },
+    {
+      "prompt": "To chew over a thought for too long",
+      "answer": "Ruminate"
+    }
+  ]
+}

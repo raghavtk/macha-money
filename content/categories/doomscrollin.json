@@ -1,0 +1,30 @@
+{
+  "title": "doomscrollin",
+  "rule": "Name the slang.",
+  "format": "text",
+  "transition": "feed",
+  "clues": [
+    {
+      "prompt": "What everyone on Hinge thinks they have, until they open with “hey”",
+      "answer": "Rizz",
+      "hostNote": "If they say game or charisma, ask for the newer word."
+    },
+    {
+      "prompt": "What too many silly reels do to your head",
+      "answer": "Brainrot"
+    },
+    {
+      "prompt": "Praising someone so hard it’s embarrassing. Also what happens to a doughnut.",
+      "answer": "Glazing"
+    },
+    {
+      "prompt": "Your little cousin is about to date a major red flag. You could warn them, but you’re not allowed to interfere. Why not?",
+      "answer": "Canon event",
+      "hostNote": "From the 2023 Spider-Verse movie."
+    },
+    {
+      "prompt": "Slang for unattractive, borrowed from the kitchen",
+      "answer": "Chopped"
+    }
+  ]
+}

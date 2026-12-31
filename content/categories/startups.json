@@ -1,0 +1,28 @@
+{
+  "title": "Startups",
+  "rule": "Name the startup from its terrible description.",
+  "format": "text",
+  "clues": [
+    {
+      "prompt": "An owl emotionally blackmails you into Spanish.",
+      "answer": "Duolingo"
+    },
+    {
+      "prompt": "Keeping friendships alive by tracking who owes ₹47.",
+      "answer": "Splitwise"
+    },
+    {
+      "prompt": "Pay your bills, win coins and confusion.",
+      "answer": "CRED"
+    },
+    {
+      "prompt": "Your aunt’s reselling empire and ₹199 kurtis.",
+      "answer": "Meesho"
+    },
+    {
+      "prompt": "It began as a check-in app named after whisky. It has been renamed since, but people only used it for the photos, so the company built the whole app around them.",
+      "answer": "Instagram",
+      "hostNote": "It was called Burbn."
+    }
+  ]
+}

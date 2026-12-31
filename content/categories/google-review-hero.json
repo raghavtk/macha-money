@@ -1,0 +1,27 @@
+{
+  "title": "Google review hero",
+  "rule": "Name the place from its terrible review. These are real 1-star Google reviews, reworded.",
+  "format": "review",
+  "clues": [
+    {
+      "prompt": "Don’t worry about boarding. The crowd behind you will handle that.",
+      "answer": "Namma Metro (Majestic)"
+    },
+    {
+      "prompt": "Somebody planned the waterfall and the hanging plants, and forgot the toilets. Genius.",
+      "answer": "Bengaluru Airport"
+    },
+    {
+      "prompt": "The guards shut down our badminton. The couples going at it were left alone.",
+      "answer": "Cubbon Park"
+    },
+    {
+      "prompt": "Stuck here so long that I missed my own wedding. My girl ran off with my brother.",
+      "answer": "Silk Board"
+    },
+    {
+      "prompt": "First you pay, then the begging starts. All this for a dosa I already own.",
+      "answer": "The Rameshwaram Cafe"
+    }
+  ]
+}

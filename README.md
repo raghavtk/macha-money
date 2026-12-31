@@ -15,7 +15,7 @@ The next section is for the laptop. For the others, see [Put it on Cloudflare](#
 ## Start the game
 
 1. Install [Node.js](https://nodejs.org) 22 or newer, then run `npm install` in this folder. You do this once per laptop, with internet.
-2. Put your questions in the `content` folder, as described in [Change the questions](#change-the-questions). Only `content/rapid-fire.json` and `content/stakes.json` are in this repository. The other files hold the answers, so they stay on your laptop.
+2. The questions for the night are already in the `content` folder, answers included, so keep this repository away from the players. To use others, change them as described in [Change the questions](#change-the-questions).
 3. Run:
 
    ```powershell
@@ -118,7 +118,7 @@ The keys work while the host window is the one you last clicked.
 
 ## How a game runs
 
-The order comes from `rounds` in `content/show.json`. As planned: board 1, stakes, board 2, last stakes, and Rapid Fire as the finale.
+The order comes from `rounds` in `content/show.json`. As planned: board 1, board 2, the last stakes, which knocks out last place, and Rapid Fire as the finale.
 
 - **Buzzers:** they are locked when a question goes up. The host reads it out, then opens them for everyone at once. A question's clock also starts then. For a question that is read out as a story, open them first, so teams can buzz while you read.
 - **Boards:** the first team to buzz answers. Right adds the points. Wrong takes them away, locks that team out of the clue and opens it for a steal straight away.
@@ -176,8 +176,8 @@ A category file looks like this:
   | `text`, `review` | None |
   | `sort` | `items`, each with a `name` and a `group` of `pokemon` or `pharmacy` |
   | `script` | `script`, the lines the host reads out |
-  | `pair`, `trio` | `parts`, two or three pieces of text |
-  | `letters` | `letters`, the letters the answer must contain |
+  | `pair`, `trio` | `parts`: two pieces of text for `pair`, three or four for `trio` |
+  | `letters` | `letters`, the letters the answer must contain. Separate groups with a space, such as `CC OO` |
   | `word` | `meaning` and `hint`, both optional |
   | `punchline` | `punchline`, shown after the answer |
 

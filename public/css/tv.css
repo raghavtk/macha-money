@@ -128,7 +128,7 @@ body.idle { cursor: none; }
 .halves header .fare { text-align: right; }
 
 .links { grid-template-columns: 1fr 520px; }
-.links ul { display: grid; grid-template-rows: repeat(3, 1fr); height: 100%; min-height: 0; padding: 6px 0; }
+.links ul { display: grid; grid-template-rows: repeat(var(--n, 3), 1fr); height: 100%; min-height: 0; padding: 6px 0; }
 .links li { display: flex; align-items: center; min-width: 0; font: 800 80px/1 var(--text); font-stretch: 88%; padding-top: 10px; }
 .links svg { height: 100%; width: 100%; overflow: visible; }
 .links path { fill: none; stroke-width: 26; stroke-linecap: round; }

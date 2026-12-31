@@ -1,0 +1,109 @@
+{
+  "title": "Pokémon or Paracetamol",
+  "rule": "Sort every name into Pokémon or pharmacy. You need them all right.",
+  "format": "sort",
+  "clues": [
+    {
+      "prompt": "Dolo, Ditto, Digene",
+      "answer": "Pokémon: Ditto. Pharmacy: Dolo, Digene",
+      "items": [
+        {
+          "name": "Dolo",
+          "group": "pharmacy"
+        },
+        {
+          "name": "Ditto",
+          "group": "pokemon"
+        },
+        {
+          "name": "Digene",
+          "group": "pharmacy"
+        }
+      ]
+    },
+    {
+      "prompt": "Eevee, Evion, Eno",
+      "answer": "Pokémon: Eevee. Pharmacy: Evion, Eno",
+      "items": [
+        {
+          "name": "Eevee",
+          "group": "pokemon"
+        },
+        {
+          "name": "Evion",
+          "group": "pharmacy"
+        },
+        {
+          "name": "Eno",
+          "group": "pharmacy"
+        }
+      ]
+    },
+    {
+      "prompt": "Metacin, Metapod, Pacimol, Crocin",
+      "answer": "Pokémon: Metapod. Pharmacy: Metacin, Pacimol, Crocin",
+      "items": [
+        {
+          "name": "Metacin",
+          "group": "pharmacy"
+        },
+        {
+          "name": "Metapod",
+          "group": "pokemon"
+        },
+        {
+          "name": "Pacimol",
+          "group": "pharmacy"
+        },
+        {
+          "name": "Crocin",
+          "group": "pharmacy"
+        }
+      ]
+    },
+    {
+      "prompt": "Electivire, Emolga, Efferalgan, Espurr",
+      "answer": "Pokémon: Electivire, Emolga, Espurr. Pharmacy: Efferalgan",
+      "items": [
+        {
+          "name": "Electivire",
+          "group": "pokemon"
+        },
+        {
+          "name": "Emolga",
+          "group": "pokemon"
+        },
+        {
+          "name": "Efferalgan",
+          "group": "pharmacy"
+        },
+        {
+          "name": "Espurr",
+          "group": "pokemon"
+        }
+      ]
+    },
+    {
+      "prompt": "Dolliv, Pawmot, Tafirol, Arboliva",
+      "answer": "Pokémon: Dolliv, Pawmot, Arboliva. Pharmacy: Tafirol",
+      "items": [
+        {
+          "name": "Dolliv",
+          "group": "pokemon"
+        },
+        {
+          "name": "Pawmot",
+          "group": "pokemon"
+        },
+        {
+          "name": "Tafirol",
+          "group": "pharmacy"
+        },
+        {
+          "name": "Arboliva",
+          "group": "pokemon"
+        }
+      ]
+    }
+  ]
+}
