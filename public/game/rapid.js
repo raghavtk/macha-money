@@ -27,11 +27,14 @@ const MAX_ANSWER = 60;
 /** Upper and lower case, spaces and punctuation make no difference to a match. */
 export const sameWords = (text) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
 
+/** "Doctor/Dentist" can be said as either, or as written. */
+const waysToSay = (answer) => [answer, ...answer.split('/')].map(sameWords).filter(Boolean);
+
 /** The survey answer that a team's words match, or null. */
 export function matchOf(question, text) {
   const words = sameWords(text ?? '');
   if (!words) return null;
-  return question.answers.find(({ answer }) => sameWords(answer) === words) ?? null;
+  return question.answers.find(({ answer }) => waysToSay(answer).includes(words)) ?? null;
 }
 
 /** The teams whose answers can be typed in: those that have played, and the one playing now. */

@@ -4,8 +4,10 @@ node_modules/
 data/
 
 # The answers. This repo is public, so keep the questions out of it.
-# If the repo becomes private, delete the next line to back them up here.
-content/
+# If the repo becomes private, delete the next lines to back them up here.
+# Rapid Fire is the exception: its survey answers are meant to be shared.
+content/*
+!content/rapid-fire.json
 
 .claude/
 

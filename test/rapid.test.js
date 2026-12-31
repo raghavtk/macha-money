@@ -68,6 +68,17 @@ test('a typed answer matches the survey whatever its case, spaces or punctuation
   assert.match(host.refusals[0], /has not played/);
 });
 
+test('either side of a slash in a survey answer counts as that answer', async (t) => {
+  const content = quiz();
+  content['rapid-fire.json'].questions[0].answers[0].answer = 'hidden Doctor/Dentist';
+  const { host } = await atRapidFire(t, { content });
+  await playTurn(host);
+  for (const [text, points] of [['dentist', 40], ['doctor', 0], ['Hidden doctor', 40], ['nope', 0], ['hidden doctor / dentist', 40]]) {
+    await host.say('2', 0, text);
+    assert.equal(host.view.rapid.questions[0].said[0].points, points, text);
+  }
+});
+
 test('while the next team plays, the host sees what the last one said and a repeat is flagged', async (t) => {
   const { host } = await atRapidFire(t);
   await playTurn(host);

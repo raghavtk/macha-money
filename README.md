@@ -15,7 +15,7 @@ The next section is for the laptop. For the others, see [Put it on Cloudflare](#
 ## Start the game
 
 1. Install [Node.js](https://nodejs.org) 22 or newer, then run `npm install` in this folder. You do this once per laptop, with internet.
-2. Put your questions in the `content` folder, as described in [Change the questions](#change-the-questions). That folder is not in this repository, because it holds all the answers.
+2. Put your questions in the `content` folder, as described in [Change the questions](#change-the-questions). Only `content/rapid-fire.json` is in this repository. The other files hold the answers, so they stay on your laptop.
 3. Run:
 
    ```powershell
