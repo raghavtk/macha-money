@@ -87,7 +87,9 @@ function react(cue) {
     });
     confetti(who, 150);
   } else if (cue.kind === 'right') {
-    confetti(who, view.stakes ? 150 : 70);
+    confetti(who, 70);
+  } else if (cue.kind === 'settle') {
+    view.stakes.results.filter(({ right }) => right).forEach(({ team: id }) => confetti(team(id), 150));
   } else if (cue.kind === 'board' && view.phase === 'board') {
     flashSign(1500, { rows: STRIP, enter: 'wipe', lines: [{ text: view.board.name, size: 'small' }] });
   } else if (cue.kind === 'timeUp' && view.rapid) {
@@ -243,21 +245,22 @@ function stakesMessage(stakes, year) {
   }
   const say = (cells, enter = 'wipe') => ({ rows: STRIP, enter, lines: [{ size: 'small', cells }] });
   const ordering = stakes.format === 'order';
-  if (stakes.buzz && !stakes.revealed) {
-    const who = team(stakes.buzz);
-    const name = { text: who.name, colour: hexOf(who) };
-    // The big sign would cover the things to put in order.
-    if (ordering) return say([name, null, { text: num(stakes.stake) }], 'blink');
-    return { rows: HALF, enter: 'blink', lines: [name, { text: `PLAYING FOR ${num(stakes.stake)}`, size: 'small' }] };
+  const playing = view.teams.filter((t) => !t.out).length;
+  if (stakes.step === 'question') {
+    const done = stakes.answered.length;
+    return say([null, { text: done ? `${done} OF ${playing} ANSWERED` : 'EVERY TEAM ANSWERS', colour: '#ffffff' }, null]);
   }
-  if (!stakes.revealed) return say([null, callFor(stakes), null]);
 
-  const winner = stakes.winner && team(stakes.winner);
-  if (!ordering) return { rows: HALF, enter: 'wipe', lines: [{ text: stakes.answer }, winner && { text: `RIGHT, RIGHT! ${winner.name}`, size: 'small', colour: hexOf(winner) }].filter(Boolean) };
+  const won = stakes.results?.filter(({ right }) => right).map(({ team: id }) => team(id)) ?? [];
+  const verdict = stakes.settled && (won.length ? { text: won.length === 1 ? `${won[0].name} GOT IT` : 'RIGHT, RIGHT!', colour: won.length === 1 ? hexOf(won[0]) : '#5be08a' } : { text: 'NOBODY GOT IT' });
+  if (!ordering) {
+    if (!stakes.answer) return say([null, { text: 'ANSWERS ARE IN' }, null]);
+    return { rows: HALF, enter: 'wipe', lines: [{ text: stakes.answer }, verdict && { ...verdict, size: 'small' }].filter(Boolean) };
+  }
+  if (verdict) return say([null, verdict, null]);
   const { length } = stakes.shown;
   if (!length) return say([null, { text: 'DOORS CLOSING' }, null]);
-  if (length < stakes.toShow) return say([null, { text: `STOP ${length} OF ${stakes.toShow}` }, null]);
-  return say([null, winner ? { text: winner.name, colour: hexOf(winner) } : { text: 'NOBODY GOT IT' }, null]);
+  return say([null, { text: `STOP ${length} OF ${stakes.toShow}` }, null]);
 }
 
 /** The whole wall is one LED board: fireworks made of bulbs, and a name. */
@@ -310,12 +313,13 @@ const shownScores = new Map();
 function drawTeams(cue) {
   const strip = $('#teams');
   const { clue, stakes, phase, rapid } = view;
-  const race = clue ?? stakes;
+  const race = clue;
   const playing = rapid?.turn?.team ?? rapid?.reveal?.next?.team;
   strip.hidden = !view.ready;
+  const won = stakes?.results?.filter(({ right }) => right).map(({ team: id }) => id) ?? [];
   const up = phase === 'winner'
     ? view.standings.filter((s) => s.place === 1).map((s) => s.team)
-    : [race?.revealed ? race.winner : race?.buzz, playing ?? rapid?.next].filter((id) => id && id !== stakes?.out);
+    : [race?.revealed ? race.winner : race?.buzz, playing ?? rapid?.next, ...won].filter((id) => id && id !== stakes?.out);
   strip.classList.toggle('live', up.length > 0 && phase !== 'winner');
 
   if (strip.children.length !== view.teams.length) {
@@ -339,7 +343,8 @@ function drawTeams(cue) {
     plate.classList.toggle('gone', t.out);
     const instead = t.out ? 'Off the bus'
       : phase === 'lobby' ? (!view.buzzers ? 'Ready' : t.phones ? `${t.phones} aboard` : 'No phones yet')
-        : stakes?.step === 'wager' && stakes.ready.includes(t.id) ? 'Locked in' : null;
+        : stakes?.step === 'wager' && stakes.ready.includes(t.id) ? 'Locked in'
+          : stakes?.step === 'question' && stakes.answered.includes(t.id) ? 'Answered' : null;
     if (instead) {
       // Stops a score that is still rolling from writing over the words.
       shownScores.delete(t.id);
@@ -656,7 +661,7 @@ const RAPID = {
 const STAKES = {
   pick: {
     build: (el, stakes) => el.append(h('div', { class: 'intro' }, h('h2', {}, stakes.name),
-      h('p', {}, 'Stake your points in secret, before you know anything about the question. Then it goes up, and the first team in plays for its stake.'),
+      h('p', {}, 'Stake your points in secret, before you know anything about the question. Then it goes up, and every team answers for its own stake.'),
       stakes.knockOut && h('p', {}, h('b', {}, 'Afterwards, the lowest score gets off the bus.')))),
   },
   // The teams stake blind, so this says nothing about the question.
@@ -664,7 +669,7 @@ const STAKES = {
     build: (el, stakes) => el.append(h('div', { class: 'intro' }, h('p', {}, h('b', {}, stakes.name)),
       h('div', { class: 'category paper torn' }, h('h2', {}, 'Lock in your stakes')),
       h('p', {}, view.buzzers ? 'Two phones on each team must lock in the same stake.' : 'Tell the host your stake.'),
-      h('p', {}, `Then the question goes up. Right wins your stake, wrong loses it.${stakes.knockOut ? ' Last place gets off the bus.' : ''}`))),
+      h('p', {}, `Then the question goes up and every team answers. Right wins your stake, wrong loses it.${stakes.knockOut ? ' Last place gets off the bus.' : ''}`))),
     update(el) {
       shrink($('.category h2', el), 40);
     },
@@ -673,25 +678,17 @@ const STAKES = {
     build(el, stakes) {
       el.classList.add('clue');
       const ticket = h('div', { class: 'ticket', style: { '--paper': 'var(--paper-3)' } }, h('div', { class: 'sheet paper torn' },
-        h('header', {}, h('h2', {}, stakes.name), h('p', {}, 'First team in answers for its stake.')), h('div', { class: 'ask' }, box(170, stakes.prompt))));
+        h('header', {}, h('h2', {}, stakes.name), h('p', {}, 'Every team answers. Right wins your stake, wrong loses it.')), h('div', { class: 'ask' }, box(170, stakes.prompt))));
       el.append(ticket);
       fit($('.fitbox', ticket), 170);
     },
-    update: (el, stakes) => $('.ticket', el).classList.toggle('hush', stakes.revealed),
+    update: (el, stakes) => $('.ticket', el).classList.toggle('hush', Boolean(stakes.answer)),
   },
   order: {
     build(el, stakes) {
-      el.append(h('p', { class: 'hint', style: { top: '184px' } }, `First team in: say the letters, oldest to newest. ${stakes.needed} in the right spot wins.`),
+      el.append(h('p', { class: 'hint', style: { top: '184px' } }, `Every team: say the letters, oldest to newest. ${stakes.needed} in the right spot wins your stake.`),
         h('div', { class: 'route picks', style: { top: '60px' } }, h('div', { class: 'stops', style: { '--n': stakes.items.length } },
-          stakes.items.map((item, i) => h('div', { class: 'stop' }, h('div', { class: 'here paper', style: { '--paper': paper(i) } }, h('b', {}, item.letter), h('strong', {}, item.name), h('i', { class: 'said' })))))));
-    },
-    /** Shows the order the team is calling out, as the host taps it in. */
-    update(el, stakes) {
-      el.querySelectorAll('.said').forEach((mark, i) => {
-        const at = stakes.said?.indexOf(stakes.items[i].letter) ?? -1;
-        mark.textContent = at < 0 ? '' : at + 1;
-        mark.style.setProperty('--c', stakes.buzz ? colourOf(team(stakes.buzz)) : '');
-      });
+          stakes.items.map((item, i) => h('div', { class: 'stop' }, h('div', { class: 'here paper', style: { '--paper': paper(i) } }, h('b', {}, item.letter), h('strong', {}, item.name)))))));
     },
   },
   stops: {

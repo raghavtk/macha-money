@@ -169,3 +169,5 @@ EFFECTS.rapidEnd = EFFECTS.stop;
 EFFECTS.rapidBoard = EFFECTS.board;
 EFFECTS.rapidAnswer = EFFECTS.reveal;
 EFFECTS.knockOut = EFFECTS.timeUp;
+EFFECTS.settle = EFFECTS.right;
+EFFECTS.answered = EFFECTS.show;

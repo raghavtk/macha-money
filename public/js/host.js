@@ -93,7 +93,7 @@ function draw() {
   }
 
   part('alerts', { problems: view.problems, notice: view.notice, tvs: view.tvs, quiet: view.tvs > 0 && !view.tvSound && !view.muted, lobby: view.phase === 'lobby' }, alerts);
-  const race = view.clue ?? view.stakes;
+  const race = view.clue;
   document.body.dataset.phase = view.phase;
   $('#scores').hidden = view.phase === 'lobby';
   part('scores', { teams: view.teams, locked: race?.locked }, () => view.teams.map((t) => h('button', {
@@ -553,28 +553,37 @@ function stakesNotes(stakes) {
       }));
   }
 
-  const outcome = ({ team: id, wager }) => {
-    if (stakes.winner === id) return `Right, ${signed(wager)}`;
-    if (stakes.locked.includes(id)) return `Wrong, ${signed(-wager)}`;
-    return `Staked ${num(wager)}`;
+  const marking = stakes.step === 'question';
+  const card = (entry) => {
+    const said = stakes.format === 'order' && entry.order.length === stakes.items.length
+      && h('p', { class: entry.correct >= stakes.needed ? 'good' : 'note' }, `${entry.order.join(' ')}: ${entry.correct} in the right spot. It takes ${stakes.needed}.`);
+    if (!marking) return entryCard(entry, outcomeOf(entry, stakes.settled), said);
+    return entryCard(entry, `Staked ${num(entry.wager)}`, stakes.format === 'order' && letterPad(stakes, entry), said, verdictButtons(entry));
   };
-  const answering = stakes.revealed ? undefined : stakes.entries.find((entry) => entry.team === stakes.buzz);
-  const card = (entry) => (entry === answering
-    ? entryCard(entry, `Playing for ${inPoints(entry.wager)}`, stakes.format === 'order' && letterPad(stakes, entry))
-    : entryCard(entry, outcome(entry)));
-  // The team that is answering comes first, so its letters are in reach on a phone.
-  return h('div', { class: 'entries' }, answering && card(answering), stakes.format === 'order' && h('h1', {}, 'The right order'), question, stakes.note && h('p', { class: 'note' }, stakes.note),
-    stakes.entries.filter((entry) => entry !== answering).map(card));
+  return h('div', { class: 'entries' }, stakes.format === 'order' && h('h1', {}, 'The right order'), question, stakes.note && h('p', { class: 'note' }, stakes.note),
+    marking && h('p', { class: 'note' }, 'Each team says its answer out loud. Mark it right or wrong. Nobody wins or loses until the answer is out.'),
+    stakes.entries.map(card));
 }
 
-/** Where the host taps in the order a team is calling out. The TV shows it as it fills up. */
+function outcomeOf({ verdict, wager }, settled) {
+  const right = verdict === 'right';
+  if (!settled) return `Staked ${num(wager)}, marked ${verdict}`;
+  return `${right ? 'Right' : 'Wrong'}, ${signed(right ? wager : -wager)}`;
+}
+
+/** What the host made of a team's answer. Either one can be tapped again to change it. */
+const verdictButtons = ({ team: id, verdict }) => h('div', { class: 'verdicts' },
+  ['wrong', 'right'].map((mark) => h('button', { class: mark, 'aria-pressed': String(verdict === mark), onclick: () => act('stakesMark', { team: id, verdict: mark }) },
+    mark === 'right' ? 'Right' : 'Wrong')));
+
+/** Where the host taps in the order a team calls out, to count how many are in the right spot. */
 const letterPad = (stakes, { team: id, order }) => h('div', { class: 'tools order', style: { '--n': stakes.items.length } },
-  stakes.items.map(({ letter }) => h('button', { class: `pick ${order.includes(letter) ? 'used' : ''}`, data: { key: letter.toLowerCase() }, onclick: () => act('order', { team: id, letter, on: !order.includes(letter) }) },
+  stakes.items.map(({ letter }) => h('button', { class: `pick ${order.includes(letter) ? 'used' : ''}`, onclick: () => act('order', { team: id, letter, on: !order.includes(letter) }) },
     letter, order.includes(letter) && h('sup', {}, order.indexOf(letter) + 1))),
   h('button', { onclick: () => act('order', { team: id, letters: [] }) }, 'Clear'));
 
 function stakesDock(stakes) {
-  const go = (label) => main(label, () => act('stakesNext'));
+  const go = (label, options) => main(label, () => act('stakesNext'), options);
   if (stakes.step === 'pick') {
     const left = stakes.choices.filter(({ used }) => !used);
     return [say(left.length ? 'Which question?' : 'Every question has been used.'), left.map(({ id, category }, i) => (i ? minor : main)(category, () => act('stakesPick', { question: id }))), onward(minor, false)];
@@ -585,12 +594,14 @@ function stakesDock(stakes) {
     return [say(missing ? `No stake yet: ${missing}. That counts as zero.` : 'Every team has a stake.', missing ? undefined : 'var(--go)'), go('Show the question'), swap];
   }
   if (stakes.step === 'question') {
-    const { order = [], correct } = stakes.entries.find((entry) => entry.team === stakes.buzz) ?? {};
-    const full = order.length === stakes.items.length;
-    const heard = stakes.format === 'order' && say(full ? `${correct} in the right spot. It takes ${stakes.needed}.` : 'Tap the letters as they say them.', !full ? undefined : correct >= stakes.needed ? 'var(--go)' : 'var(--stop)');
-    return raceDock(stakes, (id) => stakes.entries.find((entry) => entry.team === id).wager, swap, heard);
+    if (stakes.unmarked.length) return [say(`Mark each team as it answers. Still to go: ${stakes.unmarked.map((id) => team(id).name).join(', ')}.`), swap];
+    return [say('Every team has answered.', 'var(--go)'), go(stakes.format === 'order' ? 'Show the right order' : 'Close the answers')];
   }
-  if (!stakes.done) return [say(stakes.winner ? `${team(stakes.winner).name} got it.` : 'Nobody got it.', stakes.winner && colourOf(team(stakes.winner))), go(`Show stop ${stakes.shown + 1}`)];
+  if (!stakes.done) {
+    const next = stakes.format === 'order' ? `Show stop ${stakes.shown + 1} of ${stakes.toShow}` : 'Reveal the answer';
+    return [say(stakes.shown ? 'Keep going.' : 'Now the answer.'), go(next)];
+  }
+  if (!stakes.settled) return [say('The answer is out. Now the stakes.'), go('Show who won their stakes')];
   if (stakes.goingOut.length) {
     const keep = minor('Keep everyone in', () => act('knockOut'));
     if (stakes.goingOut.length > 1) return [say('Tied for last. Who goes out?', 'var(--stop)'), row(stakes.goingOut.map((id) => minor(`Knock out ${team(id).name}`, () => act('knockOut', { team: id })))), keep];
@@ -598,7 +609,8 @@ function stakesDock(stakes) {
     return [say(`${last.name} is last, on ${inPoints(last.score)}.`, colourOf(last)), main(`Knock out ${last.name}`, () => act('knockOut', { team: last.id }), { cls: 'wrong' }), keep];
   }
   if (stakes.out) return [say(`${team(stakes.out).name} is out.`, 'var(--stop)'), onward(main, true)];
-  return [say(stakes.winner ? `${team(stakes.winner).name} got it.` : 'Nobody got it.', stakes.winner && colourOf(team(stakes.winner))), onward(main, true)];
+  const winners = stakes.entries.filter(({ verdict }) => verdict === 'right').map(({ team: id }) => team(id).name);
+  return [say(winners.length ? `Right: ${winners.join(', ')}.` : 'Nobody got it.', winners.length ? 'var(--go)' : undefined), onward(main, true)];
 }
 
 // ---------------------------------------------------------------- sheets

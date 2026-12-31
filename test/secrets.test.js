@@ -53,7 +53,7 @@ test('the meaning, the hint, the answer and the punchline each arrive only when 
   for (const phone of Object.values(phones)) assert.deepEqual(leaked(phone), []);
 });
 
-test('the stakes round keeps dates and the right order off the TV and phones, and a stake until its team plays for it', async (t) => {
+test('the stakes round keeps dates, the right order, the stakes and who was right off the TV and phones until their time', async (t) => {
   const { world, host, tv, phones } = await startedGame(t);
   await host.act('round', { to: 'last' });
   await phones[1].until((view) => view.state === 'wager');
@@ -61,18 +61,18 @@ test('the stakes round keeps dates and the right order off the TV and phones, an
   for (const phone of [phones[1], mate]) phone.send({ type: 'stake', amount: 137 });
   await phones[1].until((view) => view.ready && view.wager === 137);
   await host.act('stakesNext');
-  await host.act('openBuzzers');
-  await phones[1].until((view) => view.state === 'open');
   await tv.until((view) => view.stakes.step === 'question');
 
   const inOrder = ['Ant', 'Bee', 'Cat', 'Dog', 'Eel'];
   assert.deepEqual([...tv.view.stakes.items.map(({ name }) => name)].sort(), inOrder);
   assert.notDeepEqual(tv.view.stakes.items.map(({ name }) => name), inOrder);
   for (const player of [tv, ...Object.values(phones)]) assert.deepEqual(leaked(player), []);
+  await host.act('stakesMark', { team: '1', verdict: 'wrong' });
+  await host.act('stakesMark', { team: '2', verdict: 'right' });
+  await host.act('stakesMark', { team: '3', verdict: 'wrong' });
+  await host.act('stakesNext');
+  await tv.until((view) => view.stakes.step === 'reveal');
   for (const player of [tv, phones[2]]) assert.doesNotMatch(player.heard, /(?<!\d)137(?!\d)/); // Alone, because a time can contain it too.
-  await host.act('buzz', { team: '1' });
-  await tv.until((view) => view.stakes.stake === 137);
-  await host.act('wrong');
-  await phones[1].until((view) => view.state === 'locked');
-  for (const player of [tv, ...Object.values(phones)]) assert.deepEqual(leaked(player), [], 'a wrong answer gives nothing away');
+  for (const player of [tv, ...Object.values(phones)]) assert.deepEqual(leaked(player), [], 'closing the answers gives nothing away');
+  assert.equal(tv.view.stakes.results, undefined);
 });

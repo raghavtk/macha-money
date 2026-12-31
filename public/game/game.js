@@ -6,7 +6,7 @@
 import { addScore, inPhase, newTimer, paused, playerOf, playing, raceOf, refuse, running, teamOf, withRace, worthTo } from './basics.js';
 import { freshRapid, rapidActions, rapidTimeUp } from './rapid.js';
 import { boardOf, boardsOf, roundsOf } from './rounds.js';
-import { allShown, heardOrder, knockOutChoices, raceOver, stakesActions, startStakes } from './stakes.js';
+import { allSettled, knockOutChoices, stakesActions, startStakes } from './stakes.js';
 
 export const COLOURS = ['marigold', 'sky', 'parrot', 'rani', 'jacaranda', 'jasmine'];
 const DEFAULT_NAMES = ['Majestic', 'Malleshwaram', 'Whitefield', 'Hebbal'];
@@ -143,10 +143,9 @@ const ACTIONS = {
     if (!race?.buzz) refuse('Nobody has buzzed yet.');
     if (race.revealed) refuse('The answer is already out.');
     const { team } = race.buzz;
-    const points = worthTo(game, team);
-    const heard = game.clue ? {} : heardOrder(race, team, env.drafts);
+    const points = worthTo(game);
     return {
-      game: withRace(addScore(game, team, points), { winner: team, ...heard, ...answerOut(game, env) }),
+      game: withRace(addScore(game, team, points), { winner: team, ...answerOut(game, env) }),
       label: `right answer for ${teamOf(game, team).name}`,
       cue: { kind: race.locked.length ? 'steal' : 'right', team, points },
     };
@@ -157,15 +156,13 @@ const ACTIONS = {
     if (!race?.buzz) refuse('Nobody has buzzed yet.');
     if (race.revealed) refuse('The answer is already out.');
     const { team } = race.buzz;
-    const points = worthTo(game, team);
-    const heard = game.clue ? {} : heardOrder(race, team, env.drafts);
+    const points = worthTo(game);
     const locked = [...race.locked, team];
     const canSteal = locked.length < playing(game).length;
     return {
       game: withRace(addScore(game, team, -points), {
         buzz: null,
         locked,
-        ...heard,
         live: true,
         round: env.nextId(),
         timer: canSteal && !race.timeUp ? running(race.timer, env.now) : race.timer,
@@ -292,10 +289,9 @@ const ACTIONS = {
 
 // ---------------------------------------------------------------- helpers
 
-/** What changes on a question when its race ends and the answer may come out. */
+/** What changes on a clue when its race ends and the answer may come out. */
 function answerOut(game, env) {
-  const race = raceOf(game);
-  return { revealed: true, timer: paused(race.timer, env.now), ...(game.clue ? {} : raceOver(race)) };
+  return { revealed: true, timer: paused(game.clue.timer, env.now) };
 }
 
 /** Refuses while the round on the TV still has something to settle. */
@@ -303,7 +299,7 @@ function canLeave(game, content) {
   if (!['board', 'rapid', 'stakes'].includes(game.phase)) refuse('That does not work on this screen.');
   if (game.phase === 'rapid' && game.rapid.turn) refuse('Finish this turn first.');
   if (game.phase !== 'stakes' || game.stakes.step === 'pick') return;
-  if (!allShown(game)) refuse('Finish the stakes first.');
+  if (!allSettled(game)) refuse('Finish the stakes first.');
   if (knockOutChoices(game, content).length) refuse('Decide who goes out first.');
 }
 

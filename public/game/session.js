@@ -42,7 +42,7 @@ export class Session {
     this.counter = saved?.counter ?? 0;
     this.rev = saved?.rev ?? 0;
     this.cue = saved?.cue ?? null;
-    const current = (game) => ({ ...game, rapid: upToDate(game.rapid) });
+    const current = (game) => ({ ...game, rapid: upToDate(game.rapid), stakes: game.stakes && { verdicts: {}, settled: false, ...game.stakes } });
     this.game = saved?.game ? current(saved.game) : createGame();
     this.history = (saved?.history ?? []).map((entry) => ({ ...entry, game: current(entry.game) }));
     this.drafts = withDefaults(saved?.drafts);
@@ -88,6 +88,7 @@ export class Session {
       case 'ready': this.setReady(message.team, message.on); break;
       // These say exactly what they change, so they are safe on a slightly old screen.
       case 'score':
+      case 'stakesMark':
       case 'rapidAnswer':
       case 'rapidMove': return this.act(message);
       default:
@@ -283,10 +284,11 @@ export class Session {
     return teams.length > 0;
   }
 
-  /** What the team that buzzed says out loud, tapped in by the host. */
+  /** The order a team says out loud, tapped in by the host. */
   setOrder(team, { letters, letter, on }) {
-    const race = raceOf(this.game);
-    if (this.game.phase !== 'stakes' || !race?.shuffle.length || race.buzz?.team !== team) throw new Refusal('Only the team that buzzed gives an order.');
+    const { phase, stakes } = this.game;
+    if (phase !== 'stakes' || stakes.step !== 'question' || !stakes.shuffle.length) throw new Refusal('There is no order to tap in now.');
+    playerOf(this.game, team);
     let order = Array.isArray(letters) ? fromLetters(this.game.stakes, letters) : [];
     if (letter !== undefined) {
       const [item] = fromLetters(this.game.stakes, [letter]);

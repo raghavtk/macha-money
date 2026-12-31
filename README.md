@@ -53,7 +53,7 @@ To host from your own phone, open **More** on the host screen and scan the code 
 
 This works on the laptop and on Cloudflare. On the host's start screen, set **Phone buzzers** to **Off**. During a game, the same switch is under **More**. It removes the buzzers from every screen at once: the TV hides the code and only shows the questions, and the phone page says to watch the TV. You can turn them back on at any time.
 
-Use another buzzer, such as a [BuzzIn.live](https://buzzin.live) room, or raised hands. Then press the number of the team that was first, so the game can keep score. In a stakes round, teams write their stake on paper, and you type it on the host screen.
+Use another buzzer, such as a [BuzzIn.live](https://buzzin.live) room, or raised hands. Then press the number of the team that was first, so the game can keep score. In a stakes round, teams write their stake on paper, and you type it on the host screen. The stakes round needs no buzzer, because every team answers.
 
 ## Put it on Cloudflare
 
@@ -113,7 +113,6 @@ Refreshing either page brings the game back. Do not use a private window or clea
 | `B` | Back a question, in Rapid Fire |
 | `U` or `Ctrl`+`Z` | Undo |
 | `M` | Sound on or off |
-| `A` to `E` | Enter the order a team says, in a stakes round |
 
 The keys work while the host window is the one you last clicked.
 
@@ -123,7 +122,7 @@ The order comes from `rounds` in `content/show.json`. As planned: board 1, stake
 
 - **Buzzers:** they are locked when a question goes up. The host reads it out, then opens them for everyone at once. A question's clock also starts then. For a question that is read out as a story, open them first, so teams can buzz while you read.
 - **Boards:** the first team to buzz answers. Right adds the points. Wrong takes them away, locks that team out of the clue and opens it for a steal straight away.
-- **Stakes:** every team stakes points in secret, before it knows anything about the question, not even a category. With phone buzzers, two phones on a team each lock in a stake, and they must match. If they don't, both phones say **Not matching** and the team enters it again. A team with fewer than two phones tells the host, who types its stake, and what the host types counts as locked in. Once the stakes are in, the question goes up, and the first team to buzz answers for its own stake. Right wins the stake. Wrong loses it, locks that team out and lets the others steal for theirs. A team that never buzzes keeps its points. A team can stake up to its whole score, or up to `minimumMaxStake` if its score is lower than that.
+- **Stakes:** every team stakes points in secret, before it knows anything about the question, not even a category. With phone buzzers, two phones on a team each lock in a stake, and they must match. If they don't, both phones say **Not matching** and the team enters it again. A team with fewer than two phones tells the host, who types its stake, and what the host types counts as locked in. Once the stakes are in, the question goes up and there are no buzzers: every team says its answer out loud, one after another, and the host marks each one **Right** or **Wrong**. For things to put in order, the host can also tap in the letters a team says, to see how many are in the right spot. Nothing is won or lost yet, and the TV only shows who has answered. Then the TV reveals the answer, stop by stop for an order, and **Show who won their stakes** settles every team at once: right wins its stake, wrong loses it. A team can stake up to its whole score, or up to `minimumMaxStake` if its score is lower than that.
 - **Knock-out:** after a stakes round with `knockOut` on, the host sends the team in last place out of the game. If teams tie for last, the host chooses. The host can also keep everyone in. Two teams always reach the finale, so with three teams nobody goes out after the second stakes round.
 - **Rapid Fire:** played like a survey show. Every team answers the same questions out loud, one team at a time, against its own clock, lowest score first. The TV shows the question the host is on. **Next** and **Back** move between questions, so a team that passes can come back to one. Type in what each team said on the host screen, during its turn or after. The box suggests the survey's answers, and a match ignores upper and lower case, spaces and punctuation. Anything that is not on the survey scores 0. While a team plays, the host screen shows what the teams before it said, and marks a repeat, so you can tell them. Once every team has played, **Start the reveal** goes question by question: one team's answer, then the points the survey gave it, then the next team's. The points go on the scores as they come out.
 

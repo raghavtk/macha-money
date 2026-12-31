@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { scores, startedGame } from './helpers.js';
+import { scores, settleStakes, startedGame } from './helpers.js';
 import { knockOutQuiz } from './quiz.js';
 
-/** Plays a stakes question that nobody answers, so the scores stay as they are. */
+/** Plays a stakes question with no stakes, so the scores stay as they are. */
 async function playStakes(host, round, question) {
   await host.act('round', { to: round });
   await host.act('stakesPick', { question });
   await host.act('stakesNext');
-  await host.act('reveal');
+  await settleStakes(host);
 }
 
 /** Plays the first stakes round up to the choice of who goes out. */
@@ -86,9 +86,10 @@ test('with three teams, two play the second stakes and the rapid fire finale, an
   assert.match(host.refusals[0], /out of the game/);
 
   await host.act('stakesNext');
-  host.send({ type: 'buzz', rev: host.view.rev, team: '2' });
+  host.send({ type: 'stakesMark', team: '2', verdict: 'right' });
   await host.until((_, { refusals }) => refusals.length === 2);
-  await host.act('reveal');
+  assert.match(host.refusals[1], /out of the game/);
+  await settleStakes(host);
   assert.deepEqual(host.view.stakes.goingOut, [], 'the finale needs two teams');
 
   assert.deepEqual(await playRapid(host, 2), ['3', '1'], 'the lowest score goes first');
@@ -160,7 +161,7 @@ test('undoing from the next round goes back to the stakes the teams made', async
   host.send({ type: 'wager', team: '1', amount: 400 });
   await host.until((view) => view.stakes.entries[0].wager === 400);
   await host.act('stakesNext');
-  await host.act('reveal');
+  await settleStakes(host);
   await host.act('knockOut');
   await host.act('round', { to: 'two' });
   while (host.view.stakes?.step !== 'wager') await host.undo();

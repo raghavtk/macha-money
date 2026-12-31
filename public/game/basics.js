@@ -36,19 +36,17 @@ export function lowest(teams) {
 
 // ---------------------------------------------------------------- the race
 
-// Teams race to buzz on a clue, and on a stakes question once the stakes are in.
-// Both hold the same fields: { round, live, buzz, locked, winner, revealed }. The
-// buzzers stay locked until `live`, so nobody can press while the host is reading.
+// Teams race to buzz on a clue: { round, live, buzz, locked, winner, revealed }.
+// The buzzers stay locked until `live`, so nobody can press while the host is
+// reading. The stakes round has no race: every team answers.
 
 /** The question the teams are racing for, if there is one. */
-export const raceOf = (game) => game.clue ?? (game.phase === 'stakes' && game.stakes.step === 'question' ? game.stakes : null);
+export const raceOf = (game) => game.clue ?? null;
 
-export const withRace = (game, changes) => (game.clue
-  ? { ...game, clue: { ...game.clue, ...changes } }
-  : { ...game, stakes: { ...game.stakes, ...changes } });
+export const withRace = (game, changes) => ({ ...game, clue: { ...game.clue, ...changes } });
 
-/** What a team plays for: the clue's points, or its own stake. */
-export const worthTo = (game, teamId) => (game.clue ? game.clue.points : game.stakes.wagers[teamId]);
+/** What a team plays for on a clue. */
+export const worthTo = (game) => game.clue.points;
 
 // ---------------------------------------------------------------- timers
 

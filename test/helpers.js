@@ -99,6 +99,12 @@ export async function connect(port, role, { team, name = `${role}-${Math.random(
 
 export const scores = (view) => Object.fromEntries(view.teams.map(({ id, score }) => [id, score]));
 
+/** In a stakes question, marks every team (wrong unless said otherwise) and shows everything up to who won. */
+export async function settleStakes(host, verdicts = {}) {
+  for (const id of host.view.stakes.unmarked) await host.act('stakesMark', { team: id, verdict: verdicts[id] ?? 'wrong' });
+  while (!host.view.stakes.settled) await host.act('stakesNext');
+}
+
 /** A host, a TV and one phone per team, with the first board open. */
 export async function startedGame(t, { teams = 3, content } = {}) {
   const world = await setUp(t, content);

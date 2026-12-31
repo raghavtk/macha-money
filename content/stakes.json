@@ -2,7 +2,6 @@
   "questions": [
     {
       "id": "headlines-2026",
-      "category": "Headlines, 2026",
       "format": "order",
       "title": "Headlines, 2026",
       "rule": "Put these five headlines in order, oldest to newest.",

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { scores, startedGame } from './helpers.js';
+import { scores, settleStakes, startedGame } from './helpers.js';
 import { knockOutQuiz } from './quiz.js';
 
 /** Turns item names into the letters the screens use. */
@@ -16,98 +16,65 @@ async function toTheQuestion(t, question, stakes, options = {}) {
   for (const [team, amount] of Object.entries(stakes)) host.send({ type: 'wager', team, amount });
   await host.until((view) => view.stakes.entries.every((entry) => entry.wager === (stakes[entry.team] ?? null)));
   await host.act('stakesNext');
-  await host.act('openBuzzers');
   return game;
 }
 
-const buzz = (phone) => phone.send({ type: 'buzz', round: phone.view.round });
-
-test('the first team to buzz plays for its own stake, and nobody else wins or loses', async (t) => {
+test('every team answers, and nobody wins or loses until the answer is out', async (t) => {
   const { host, tv, phones } = await toTheQuestion(t, 'capitals', { 1: 300, 2: 700, 3: 1000 });
   await tv.until((view) => view.stakes.prompt === 'Capital of Peru?');
-  await Promise.all(Object.values(phones).map((phone) => phone.until((view) => view.state === 'open')));
-  assert.equal(phones[2].view.points, 700, 'the button says what the team plays for');
-
-  const { round } = phones[1].view;
-  buzz(phones[2]);
-  await phones[2].until((view) => view.state === 'you');
-  await phones[1].until((view) => view.state === 'late');
-  phones[1].send({ type: 'buzz', round });
+  await Promise.all(Object.values(phones).map((phone) => phone.until((view) => view.state === 'stakesAnswer')));
+  phones[1].send({ type: 'buzz', round: 1 });
   await phones[1].until((_, { refusals }) => refusals.length === 1);
-  await tv.until((view) => view.stakes.buzz === '2' && view.stakes.stake === 700);
-  assert.equal('answer' in tv.view.stakes, false);
 
-  await host.act('right');
-  await tv.until((view) => view.stakes.answer === 'hidden Lima' && view.stakes.winner === '2');
-  assert.deepEqual(scores(host.view), { 1: 1000, 2: 1700, 3: 1000 });
+  await host.act('stakesMark', { team: '2', verdict: 'right' });
+  await host.act('stakesMark', { team: '1', verdict: 'right' });
+  await host.act('stakesMark', { team: '1', verdict: 'wrong' });
+  await tv.until((view) => view.stakes.answered.length === 2);
+  assert.deepEqual(host.view.stakes.unmarked, ['3']);
+  host.send({ type: 'stakesNext', rev: host.view.rev });
+  await host.until((_, { refusals }) => refusals.length === 1);
+  assert.match(host.refusals[0], /Mark every team first.*Whitefield/);
+
+  await host.act('stakesMark', { team: '3', verdict: 'right' });
+  await host.act('stakesNext');
+  assert.deepEqual(scores(host.view), { 1: 1000, 2: 1000, 3: 1000 }, 'the answers are closed, but nothing has moved');
+  for (const player of [tv, ...Object.values(phones)]) assert.equal(player.heard.includes('hidden'), false);
+  assert.equal(tv.heard.includes('"right"'), false, 'the TV does not know who was right yet');
+
+  await host.act('stakesNext');
+  await tv.until((view) => view.stakes.answer === 'hidden Lima');
+  assert.equal(tv.view.stakes.results, undefined);
+  await host.act('stakesNext');
+  assert.deepEqual(scores(host.view), { 1: 700, 2: 1700, 3: 2000 }, 'every team wins or loses its own stake');
+  await tv.until((view) => view.stakes.results);
+  assert.deepEqual(tv.view.stakes.results.map(({ team, right, stake }) => [team, right, stake]), [['1', false, 300], ['2', true, 700], ['3', true, 1000]]);
   await phones[2].until((view) => view.state === 'won' && view.points === 700);
-  assert.equal(host.view.stakes.done, true);
-});
-
-test('a wrong answer costs the stake, locks the team out and lets another team steal for its own stake', async (t) => {
-  const { host, tv, phones } = await toTheQuestion(t, 'capitals', { 1: 300, 2: 700, 3: 1000 });
-  await phones[2].until((view) => view.state === 'open');
-  buzz(phones[2]);
-  await host.until((view) => view.stakes.buzz === '2');
-  await host.act('wrong');
-  assert.deepEqual(scores(host.view), { 1: 1000, 2: 300, 3: 1000 });
-  await phones[2].until((view) => view.state === 'locked' && view.points === 700);
-  await phones[1].until((view) => view.state === 'open' && view.steal && view.points === 300);
-  assert.equal(tv.heard.includes('hidden'), false);
-
-  phones[2].send({ type: 'buzz', round: phones[1].view.round });
-  await phones[2].until((_, { refusals }) => refusals.length === 1);
-  buzz(phones[1]);
-  await host.until((view) => view.stakes.buzz === '1');
-  await host.act('right');
-  assert.deepEqual(scores(host.view), { 1: 1300, 2: 300, 3: 1000 });
+  await phones[1].until((view) => view.state === 'lost' && view.points === 300);
   await host.undo();
-  assert.deepEqual(scores(host.view), { 1: 1000, 2: 300, 3: 1000 }, 'a wrong call can be taken back');
+  assert.deepEqual(scores(host.view), { 1: 1000, 2: 1000, 3: 1000 }, 'undo takes the stakes back');
 });
 
-test('when nobody knows it, the host reveals the answer and no other stake moves', async (t) => {
-  const { host, tv } = await toTheQuestion(t, 'capitals', { 1: 300, 2: 700 });
-  for (const team of ['1', '2', '3']) {
-    await host.act('buzz', { team });
-    await host.act('wrong');
-  }
-  assert.equal(host.view.stakes.nobodyLeft, true);
-  await host.act('reveal');
-  await tv.until((view) => view.stakes.answer === 'hidden Lima' && view.stakes.winner === null);
-  assert.deepEqual(scores(host.view), { 1: 700, 2: 300, 3: 1000 }, 'a team with no stake risks nothing');
-});
-
-test('things to put in order: the host taps in what the team says, and the TV shows it, then the stops one by one', async (t) => {
-  const { host, tv, phones } = await toTheQuestion(t, 'zoo', { 1: 500, 2: 300 });
+test('things to put in order: the host taps in what each team says, then the stops come out one by one', async (t) => {
+  const { host, tv } = await toTheQuestion(t, 'zoo', { 1: 500, 2: 300 });
   await tv.until((view) => view.stakes.step === 'question');
-  await host.act('buzz', { team: '1' });
   // Moving three around leaves two in place, and swapping two leaves three.
   const two = letters(host.view, ['Ant', 'Bee', 'Dog', 'Eel', 'Cat']);
   const three = letters(host.view, ['Ant', 'Bee', 'Cat', 'Eel', 'Dog']);
   // The host does not wait between taps, and one of them is an accidental double tap.
   for (const letter of [two[0], two[1], two[1], ...two.slice(2)]) host.send({ type: 'order', team: '1', letter, on: true });
-  await host.until((view) => view.stakes.entries[0].order.length === 5);
+  host.send({ type: 'order', team: '2', letters: three });
+  await host.until((view) => view.stakes.entries[0].order.length === 5 && view.stakes.entries[1].correct === 3);
   assert.deepEqual(host.view.stakes.entries[0].order, two);
   assert.equal(host.view.stakes.entries[0].correct, 2);
-  await tv.until((view) => view.stakes.said?.length === 5);
-  assert.deepEqual(tv.view.stakes.said, two);
-  await host.act('wrong');
-
-  host.send({ type: 'order', team: '1', letters: three });
-  await host.until((_, { refusals }) => refusals.length === 1);
-  await host.act('buzz', { team: '2' });
-  host.send({ type: 'order', team: '2', letters: three });
-  await host.until((view) => view.stakes.entries[1].correct === 3);
   assert.equal(host.view.stakes.needed, 3);
-  await host.act('right');
-  assert.deepEqual(scores(host.view), { 1: 500, 2: 1300, 3: 1000 });
+  assert.equal('said' in tv.view.stakes, false);
 
-  await tv.until((view) => view.stakes.step === 'reveal');
-  for (const player of [tv, ...Object.values(phones)]) assert.equal(player.heard.includes('hidden'), false, 'the dates come out with the stops');
-  for (let i = 0; i < 5; i += 1) await host.act('stakesNext');
-  await tv.until((view) => view.stakes.shown.length === 5);
+  await settleStakes(host, { 1: 'wrong', 2: 'right' });
+  host.send({ type: 'order', team: '1', letters: three });
+  await host.until((_, { refusals }) => refusals.length === 1, 'an order cannot change once the answers are closed');
+  await tv.until((view) => view.stakes.shown?.length === 5);
   assert.deepEqual(tv.view.stakes.shown.map(({ name, gotIt }) => [name, gotIt]), [['Ant', ['1', '2']], ['Bee', ['1', '2']], ['Cat', ['2']], ['Dog', []], ['Eel', []]]);
-  assert.equal(host.view.stakes.done, true);
+  assert.deepEqual(scores(host.view), { 1: 500, 2: 1300, 3: 1000 });
 });
 
 test('no tap is lost when the host sets a stake faster than the screen updates', async (t) => {
@@ -182,20 +149,14 @@ test('a team in debt can still stake', async (t) => {
   assert.equal(host.view.stakes.entries[0].wager, 200, 'the biggest clue is worth 200');
 });
 
-test('undoing back to the stakes keeps them, and a phone still showing the question cannot buzz', async (t) => {
+test('undoing back to the stakes keeps them', async (t) => {
   const { host, phones } = await toTheQuestion(t, 'capitals', { 1: 400 });
-  const { round } = await phones[1].until((view) => view.state === 'open');
-  await host.undo();
+  await phones[1].until((view) => view.state === 'stakesAnswer');
   await host.undo();
   await phones[1].until((view) => view.state === 'wager' && view.wager === 400);
-  phones[1].send({ type: 'buzz', round });
-  await phones[1].until((_, { refusals }) => refusals.length === 1);
   await host.act('stakesNext');
-  await host.act('openBuzzers');
-  await phones[1].until((view) => view.state === 'open');
-  phones[1].send({ type: 'buzz', round });
-  await phones[1].until((_, { refusals }) => refusals.length === 2);
-  assert.equal(host.view.stakes.buzz, null);
+  await settleStakes(host, { 1: 'right' });
+  assert.equal(scores(host.view)[1], 1400);
 });
 
 test('a tie has two winners', async (t) => {
@@ -249,7 +210,7 @@ test('changing the question after undo clears the stakes made on the old categor
   assert.equal(host.view.stakes.entries[0].wager, null);
 });
 
-test('a question that went wrong can be swapped until somebody goes for it, and undo brings back the stakes', async (t) => {
+test('a question that went wrong can be swapped until a team is marked, and undo brings back the stakes', async (t) => {
   const { host, phones } = await toTheQuestion(t, 'zoo', { 1: 600 });
   await host.act('stakesSwap');
   assert.deepEqual(host.view.stakes.choices.map(({ id, used }) => [id, used]), [['zoo', true], ['capitals', false], ['rivers', false]]);
@@ -258,8 +219,9 @@ test('a question that went wrong can be swapped until somebody goes for it, and 
 
   await host.undo();
   await host.undo();
-  await phones[1].until((view) => view.state === 'open' && view.points === 600);
-  await host.act('buzz', { team: '1' });
+  await phones[1].until((view) => view.state === 'stakesAnswer');
+  assert.equal(host.view.stakes.entries[0].wager, 600);
+  await host.act('stakesMark', { team: '1', verdict: 'right' });
   assert.equal(host.view.stakes.canSwap, false);
   host.send({ type: 'stakesSwap', rev: host.view.rev });
   await host.until((_, { refusals }) => refusals.length === 1);

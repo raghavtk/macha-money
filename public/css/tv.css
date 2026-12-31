@@ -224,8 +224,6 @@ body.idle { cursor: none; }
 .stakes .bus { position: absolute; top: 34px; left: 0; width: 220px; transition: transform .6s cubic-bezier(.4, 0, .2, 1); z-index: 2; }
 .stakes .picks .here { top: 236px; }
 .stakes .hint { position: absolute; left: 0; right: 0; top: 34px; text-align: center; font: 700 52px/1.1 var(--text); }
-.stakes .said { position: absolute; right: -14px; top: -34px; width: 104px; height: 104px; border-radius: 50%; background: var(--c); border: 8px solid var(--ink); display: grid; place-items: center; font: 800 70px/1 var(--text); padding-top: 14px; animation: slam-flat .16s both; }
-.stakes .said:empty { display: none; }
 
 /* Winner */
 .stage[data-scene='winner'] .teams { z-index: 7; }

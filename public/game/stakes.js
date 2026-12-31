@@ -1,10 +1,11 @@
 // A stakes round. Every team stakes points in secret, without knowing anything
-// about the question. Then the question goes up, and the teams race for it
-// exactly as they do for a clue, except that each team plays for its own stake.
-// The question is either plain text or things to put in order. Afterwards the
-// lowest team can be knocked out, if the round says so.
+// about the question. Then the question goes up and every team answers, out
+// loud and one after another. The host marks each team right or wrong. Then the
+// answer comes out, stop by stop for things to put in order, and only then does
+// every team win or lose its own stake. Afterwards the lowest team can be
+// knocked out, if the round says so.
 
-import { inPhase, lowest, playing, refuse, teamOf } from './basics.js';
+import { addScore, inPhase, lowest, playerOf, playing, refuse, teamOf } from './basics.js';
 import { boardsOf, neighbours, roundNow } from './rounds.js';
 
 /** How the host tells the questions apart. The teams never see it. */
@@ -29,24 +30,30 @@ export function countCorrect(order) {
   return order.filter((item, place) => item === place).length;
 }
 
-/** How many things there are to show once the race is over: the stops, or one answer. */
+/** How many things there are to show once every team has answered: the stops, or one answer. */
 export const thingsToShow = (quiz) => (quiz.format === 'order' ? quiz.itemsOldestFirst.length : 1);
 
 export const allShown = ({ stakes }) => stakes.step === 'reveal' && stakes.shown === thingsToShow(stakes.quiz);
+
+/** Every stake has been won or lost. */
+export const allSettled = ({ stakes }) => stakes.step === 'reveal' && stakes.settled;
+
+/** The teams the host has not marked yet. */
+export const unmarked = (game) => playing(game).filter(({ id }) => !game.stakes.verdicts[id]);
 
 /** Whether last place goes out after this round. Two teams always get to play the next one. */
 export const cutsLast = (game, content) => Boolean(roundNow(game, content)?.knockOut && neighbours(game, content).next && playing(game).length > 2);
 
 /** The teams that could go out now: everyone on the lowest score. Empty if nobody has to. */
 export function knockOutChoices(game, content) {
-  if (!cutsLast(game, content) || game.stakes.decided || !allShown(game)) return [];
+  if (!cutsLast(game, content) || game.stakes.decided || !allSettled(game)) return [];
   const left = playing(game);
   const { score } = lowest(left);
   return left.filter((team) => team.score === score);
 }
 
 const fresh = () => ({
-  step: 'pick', quiz: null, shuffle: [], wagers: {}, round: null, live: false, buzz: null, locked: [], winner: null, revealed: false, orders: {}, shown: 0, decided: false, out: null,
+  step: 'pick', quiz: null, shuffle: [], wagers: {}, verdicts: {}, orders: {}, shown: 0, settled: false, decided: false, out: null,
 });
 
 export function startStakes(game, env) {
@@ -69,11 +76,7 @@ function orderToShow(quiz, random) {
   return shuffled(names.length, quiz.correctNeeded, random);
 }
 
-/** Keeps the order a team gave, so the stops can show which ones it had right. */
-export const heardOrder = ({ quiz, orders }, team, drafts) => (quiz.format === 'order' ? { orders: { ...orders, [team]: drafts.orders[team] ?? [] } } : {});
-
-/** The race is over. One answer comes out at once, but stops are shown one at a time. */
-export const raceOver = ({ quiz }) => ({ step: 'reveal', shown: quiz.format === 'order' ? 0 : 1 });
+const VERDICTS = ['right', 'wrong'];
 
 export const stakesActions = {
   stakesPick(game, { question: id }, env) {
@@ -87,25 +90,50 @@ export const stakesActions = {
   /** For a question that went wrong, such as an answer said out loud. Everyone stakes again on another. */
   stakesSwap(game, _, env) {
     inPhase(game, 'stakes');
-    const { step, buzz, locked } = game.stakes;
-    if (!['wager', 'question'].includes(step) || buzz || locked.length) refuse('It is too late to swap the question.');
+    const { step, verdicts } = game.stakes;
+    if (!['wager', 'question'].includes(step) || Object.keys(verdicts).length) refuse('It is too late to swap the question.');
     if (!stakesChoices(game, env.content).some(({ used }) => !used)) refuse('There is no other question left.');
     return { game: { ...game, stakes: fresh() }, label: 'swap the question', cue: { kind: 'stakes' } };
   },
 
-  /** Puts the question up once the stakes are in, and later shows the stops one by one. */
+  /** What the host made of a team's answer. It can be changed until the answer comes out. */
+  stakesMark(game, { team, verdict }) {
+    inPhase(game, 'stakes');
+    if (game.stakes.step !== 'question') refuse('The answers are closed.');
+    if (!VERDICTS.includes(verdict)) refuse('Mark it right or wrong.');
+    const { name } = playerOf(game, team);
+    if (game.stakes.verdicts[team] === verdict) refuse(`${name} is marked ${verdict} already.`);
+    return {
+      game: { ...game, stakes: { ...game.stakes, verdicts: { ...game.stakes.verdicts, [team]: verdict } } },
+      label: `mark ${name} ${verdict}`,
+      cue: { kind: 'answered', team },
+    };
+  },
+
+  /** Puts the question up once the stakes are in, then the answer stop by stop, then who won. */
   stakesNext(game, _, env) {
     inPhase(game, 'stakes');
     const { stakes } = game;
-    const update = (changes) => ({ ...game, stakes: { ...stakes, ...changes } });
+    const update = (changes, next = game) => ({ ...next, stakes: { ...stakes, ...changes } });
+    if (stakes.step === 'pick') refuse('Pick the question first.');
     if (stakes.step === 'wager') {
       const wagers = Object.fromEntries(playing(game).map(({ id }) => [id, env.drafts.wagers[id] ?? 0]));
-      return { game: update({ step: 'question', wagers, round: env.nextId() }), label: 'show the question', cue: { kind: 'open' } };
+      return { game: update({ step: 'question', wagers }), label: 'show the question', cue: { kind: 'open' } };
     }
-    if (stakes.step === 'pick') refuse('Pick the question first.');
-    if (stakes.step === 'question') refuse('The teams are still playing for it.');
-    if (allShown(game)) refuse('Everything is on the TV.');
-    return { game: update({ shown: stakes.shown + 1 }), label: `show stop ${stakes.shown + 1}`, cue: { kind: 'stop' } };
+    if (stakes.step === 'question') {
+      const left = unmarked(game);
+      if (left.length) refuse(`Mark every team first. Still to go: ${left.map(({ name }) => name).join(', ')}.`);
+      // The order each team gave is settled here, so the stops can show who had each one.
+      const orders = Object.fromEntries(playing(game).map(({ id }) => [id, env.drafts.orders[id] ?? []]));
+      return { game: update({ step: 'reveal', orders }), label: 'close the answers', cue: { kind: 'show' } };
+    }
+    if (stakes.settled) refuse('Everything is on the TV.');
+    if (!allShown(game)) {
+      const label = stakes.quiz.format === 'order' ? `show stop ${stakes.shown + 1}` : 'reveal the answer';
+      return { game: update({ shown: stakes.shown + 1 }), label, cue: { kind: stakes.quiz.format === 'order' ? 'stop' : 'reveal' } };
+    }
+    const paid = playing(game).reduce((next, { id }) => addScore(next, id, (stakes.verdicts[id] === 'right' ? 1 : -1) * stakes.wagers[id]), game);
+    return { game: update({ settled: true }, paid), label: 'show who won their stakes', cue: { kind: 'settle' } };
   },
 
   /** Puts the lowest team out of the game, or with no team, keeps everyone in. */

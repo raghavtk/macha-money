@@ -89,10 +89,10 @@ function sign() {
   const colour = me ? hexOf(team(me)) : undefined;
   const text = {
     pick: 'TICKETS PLEASE', wait: view.phase === 'lobby' ? 'YOU ARE ON' : 'WATCH THE TV', hold: 'NOT YET', open: view.steal ? 'STEAL IT' : 'BUZZ IN', you: 'YOU ARE FIRST', yourTeam: 'YOUR TEAM IS IN',
-    late: 'TOO LATE', locked: 'HOLD ON!', timeUp: 'TIME UP', won: 'RIGHT, RIGHT!', wager: 'YOUR STAKE', off: 'WATCH THE TV', out: 'LAST STOP', rapidNext: 'YOUR TURN', rapidReady: 'GET READY', rapidGo: 'NON-STOP', champion: 'WINNER', runnerUp: 'LAST STOP',
+    late: 'TOO LATE', locked: 'HOLD ON!', timeUp: 'TIME UP', won: 'RIGHT, RIGHT!', lost: 'HARD LUCK', stakesAnswer: 'YOUR ANSWER', wager: 'YOUR STAKE', off: 'WATCH THE TV', out: 'LAST STOP', rapidNext: 'YOUR TURN', rapidReady: 'GET READY', rapidGo: 'NON-STOP', champion: 'WINNER', runnerUp: 'LAST STOP',
   }[state];
   const clash = state === 'wager' && !view.ready && view.mine === null && view.mismatch;
-  const alarm = ['late', 'locked', 'timeUp', 'out'].includes(state) || clash;
+  const alarm = ['late', 'locked', 'timeUp', 'out', 'lost'].includes(state) || clash;
   led.show({ rows: 24, enter: 'wipe', lines: [{ text: clash ? 'NOT MATCHING' : text, colour: alarm ? '#ff4a3d' : ['open', 'won', 'champion', 'rapidNext', 'rapidGo'].includes(state) ? colour : undefined }] });
 }
 
@@ -132,6 +132,8 @@ const SCREENS = {
   late: () => shout('TOO LATE', `${team(view.by).name} got in first. If they get it wrong, you can steal.`),
   locked: () => shout('LOCKED OUT', `That cost you ${inPoints(view.points)}.${view.phase === 'stakes' ? '' : ' You are back on the next ticket.'}`),
   won: () => shout(signed(view.points), 'Right, right!'),
+  lost: () => shout(signed(-view.points), 'Not this time.'),
+  stakesAnswer: () => shout('ANSWER', 'Every team answers. When it is your turn, say yours out loud.'),
   rapidNext: () => shout('UP NEXT', 'Your team plays next. The host starts your turn.'),
   rapidReady: () => shout('READY?', 'Your whole team can answer. Say pass to skip.'),
   rapidGo: () => shout('SHOUT!', 'Say your answers out loud. Say pass to skip.'),

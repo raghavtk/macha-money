@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { startedGame } from './helpers.js';
+import { settleStakes, startedGame } from './helpers.js';
 
 test('twelve phones press at once: one team gets in, and every screen agrees which', async (t) => {
   const { world, host, tv } = await startedGame(t);
@@ -82,8 +82,8 @@ test('with the buzzers off, phones do nothing and the host runs the game alone',
   host.send({ type: 'wager', team: '1', amount: 100 });
   await host.until((view) => view.stakes.entries[0].wager === 100);
   await host.act('stakesNext');
-  await host.act('buzz', { team: '1' });
-  await host.act('right');
+  await host.act('stakesMark', { team: '1', verdict: 'right' });
+  await settleStakes(host);
   assert.equal(host.view.teams[0].score, 100);
 });
 

@@ -7,7 +7,7 @@ import { raceOf, worthTo } from './basics.js';
 import { buzzersOpen, clueKey, cluesLeft, findClue, sparesLeft, teamsLeft } from './game.js';
 import { answering, isShown, matchOf, nextInRapid, pointsFor, questionsOf, revealSteps, sameWords } from './rapid.js';
 import { boardOf, boardsOf, neighbours, roundNow, roundsOf } from './rounds.js';
-import { allShown, countCorrect, cutsLast, knockOutChoices, labelOf, maxWager, stakesChoices, thingsToShow } from './stakes.js';
+import { allShown, countCorrect, cutsLast, knockOutChoices, labelOf, maxWager, stakesChoices, thingsToShow, unmarked } from './stakes.js';
 
 const LETTERS = 'ABCDEFGHIJ';
 
@@ -146,17 +146,15 @@ function tvRapid(content, game) {
 
 /** What every screen may know about the stakes round itself. */
 function stakesRound(content, game) {
-  const { step, live, buzz, locked, winner, revealed, out } = game.stakes;
+  const { step, verdicts, settled, out } = game.stakes;
   return {
     step,
     name: roundNow(game, content)?.name ?? 'Stakes',
     last: !neighbours(game, content).next,
     knockOut: cutsLast(game, content),
-    live,
-    buzz: buzz?.team ?? null,
-    locked,
-    winner,
-    revealed,
+    // Who has answered, but not how they did. That waits for the results.
+    answered: game.teams.filter(({ id }) => verdicts[id]).map(({ id }) => id),
+    settled,
     out,
   };
 }
@@ -179,11 +177,6 @@ function tvStakes({ content, game, drafts }) {
   } else {
     view.prompt = quiz.prompt;
   }
-  // A stake is a secret until its team plays for it.
-  if (stakes.buzz) {
-    view.stake = stakes.wagers[stakes.buzz.team];
-    if (quiz.format === 'order') view.said = toLetters(stakes, drafts.orders[stakes.buzz.team] ?? []);
-  }
   if (stakes.step !== 'reveal') return view;
 
   if (quiz.format === 'order') {
@@ -193,11 +186,15 @@ function tvStakes({ content, game, drafts }) {
       date: item.date,
       gotIt: game.teams.filter(({ id }) => stakes.orders[id]?.[place] === place).map(({ id }) => id),
     }));
-  } else {
+  } else if (stakes.shown) {
     view.answer = quiz.answer;
   }
+  // The stakes and who was right stay secret until they are all settled at once.
+  if (stakes.settled) view.results = resultsOf(stakes);
   return view;
 }
+
+const resultsOf = ({ verdicts, wagers }) => Object.keys(wagers).map((team) => ({ team, right: verdicts[team] === 'right', stake: wagers[team] }));
 
 /** Teams still playing come first, by score. The others follow, and whoever went out first is last. */
 function standings(game) {
@@ -265,7 +262,9 @@ function phoneStakes(session, me, client) {
       mismatch: drafts.mismatch[me] ?? null,
     };
   }
-  return stakes.winner === me ? { state: 'won', points: stakes.wagers[me] } : { state: 'wait' };
+  if (stakes.step === 'question') return { state: 'stakesAnswer' };
+  if (!stakes.settled || !(me in stakes.wagers)) return { state: 'wait' };
+  return { state: stakes.verdicts[me] === 'right' ? 'won' : 'lost', points: stakes.wagers[me] };
 }
 
 export const toLetters = (stakes, order) => order.map((item) => LETTERS[stakes.shuffle.indexOf(item)]);
@@ -406,7 +405,7 @@ function hostStakes({ content, game, drafts }) {
     return view;
   }
   const ordering = quiz.format === 'order';
-  // Once a team has been marked, the order it gave is settled.
+  // Once the answers are closed, the order each team gave is settled.
   const orderOf = (id) => stakes.orders[id] ?? drafts.orders[id] ?? [];
   return {
     ...view,
@@ -423,8 +422,8 @@ function hostStakes({ content, game, drafts }) {
     toShow: thingsToShow(quiz),
     shown: stakes.shown,
     done: allShown(game),
-    nobodyLeft: teamsLeft(game, stakes).length === 0,
-    canSwap: !stakes.buzz && !stakes.locked.length && choices.some(({ used }) => !used),
+    unmarked: unmarked(game).map(({ id }) => id),
+    canSwap: ['wager', 'question'].includes(stakes.step) && !Object.keys(stakes.verdicts).length && choices.some(({ used }) => !used),
     goingOut: knockOutChoices(game, content).map(({ id }) => id),
     entries: game.teams.filter(({ id, out }) => !out || id === stakes.out).map(({ id }) => ({
       team: id,
@@ -432,6 +431,7 @@ function hostStakes({ content, game, drafts }) {
       max: maxWager(game, content, id),
       order: toLetters(stakes, orderOf(id)),
       correct: countCorrect(orderOf(id)),
+      verdict: stakes.verdicts[id] ?? null,
       ready: Boolean(drafts.ready[id]),
       entered: Object.values(drafts.entries[id] ?? {}),
       mismatch: drafts.mismatch[id]?.amounts ?? null,
