@@ -551,8 +551,14 @@ const BODIES = {
         h('path', { svg: true, d: 'M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.300 1.700 9.300l7.200-.900z', fill: i ? 'none' : '#f3a712', stroke: i ? '#b9b3c9' : '#c98200', 'stroke-width': 1.6, 'stroke-linejoin': 'round' }))))),
     box(104, `“${clue.prompt}”`)))),
   word: (clue) => sheet(clue, h('div', { class: 'ask word' }, box(300, clue.prompt, 'big'), h('div', { class: 'slips' }))),
-  script: (clue) => [gossipScene(), bubble(), h('div', { class: 'caption paper torn', style: { '--paper': paper(clue.row) } },
-    h('div', {}, h('h2', {}, clue.prompt), h('p', {}, clue.rule)), h('div', { class: 'fare' }, num(clue.points)))],
+  script: (clue) => {
+    const caption = h('div', { class: 'caption paper torn', style: { '--paper': paper(clue.row) } },
+      h('div', {}, h('h2', {}, clue.prompt), h('p', {}, clue.rule)), h('div', { class: 'fare' }, num(clue.points)));
+    if (!clue.script?.length) return [gossipScene(), bubble(), caption];
+    // Aunty on her own, and everything she says in one big bubble beside her.
+    const said = h('div', { class: 'fitbox', data: { fit: 64 } }, h('div', {}, clue.script.map((text) => h('p', {}, text))));
+    return [gossipScene({ alone: true }), h('div', { class: 'script-bubble' }, said), caption];
+  },
 };
 
 // Things that turn up on a clue after it has opened.

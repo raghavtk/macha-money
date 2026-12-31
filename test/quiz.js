@@ -25,7 +25,7 @@ const CATEGORIES = () => ({
   gossip: {
     title: 'Gossip',
     format: 'script',
-    clues: pair(() => ({ prompt: 'Which film?', answer: 'hidden film', script: ['hidden line one', 'hidden line two'] })),
+    clues: pair(() => ({ prompt: 'Which film?', answer: 'hidden film', script: ['Line one, out loud', 'Line two, out loud'] })),
   },
   joining: {
     title: 'Joining',

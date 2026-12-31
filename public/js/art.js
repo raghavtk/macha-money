@@ -6,9 +6,9 @@ const markup = (text) => {
   return template.content.firstElementChild;
 };
 
-/** Three windows of a night bus. Aunty is on the phone and everybody is listening. */
-export const gossipScene = () => markup(`
-<svg class="gossip-art" viewBox="0 0 1640 500" aria-hidden="true">
+/** Three windows of a night bus. Aunty is on the phone and everybody is listening. With `alone`, only her window. */
+export const gossipScene = ({ alone = false } = {}) => markup(`
+<svg class="gossip-art${alone ? ' alone' : ''}" viewBox="${alone ? '548 12 544 454' : '0 0 1640 500'}" aria-hidden="true">
   <defs>
     <clipPath id="w1"><rect x="40" y="24" width="480" height="430" rx="46"/></clipPath>
     <clipPath id="w2"><rect x="560" y="24" width="520" height="430" rx="46"/></clipPath>

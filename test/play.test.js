@@ -5,6 +5,14 @@ import { scores, startedGame } from './helpers.js';
 
 const buzz = (phone) => phone.send({ type: 'buzz', round: phone.view.round });
 
+test('a script goes on the TV with the question, so the room can read along', async (t) => {
+  const { host, tv } = await startedGame(t);
+  await host.act('open', { category: 'gossip', points: 100 });
+  const { clue } = await tv.until((view) => view.clue);
+  assert.deepEqual(clue.script, ['Line one, out loud', 'Line two, out loud']);
+  assert.equal('answer' in clue, false);
+});
+
 test('a buzz that arrives second does not take the clue, even from a phone that still shows the button', async (t) => {
   const { host, tv, phones } = await startedGame(t);
   await host.open('plain', 100);

@@ -166,6 +166,12 @@ body.idle { cursor: none; }
 .gossip .caption .fare { font: 800 92px/1 var(--text); font-stretch: 85%; padding-top: 16px; }
 .bubble { position: absolute; left: 990px; top: 12px; width: 300px; }
 .gossip .hush .bubble { opacity: 0; }
+/* With a script: Aunty's window on the left, and what she says beside her */
+.gossip .gossip-art.alone { left: 0; top: 10px; width: 544px; }
+.script-bubble { position: absolute; left: 610px; right: 0; top: 10px; height: 454px; padding: 26px 40px 22px; border-radius: 34px; background: #fffaf0; border: 7px solid #221642; color: var(--ink); }
+.script-bubble::before { content: ''; position: absolute; left: -74px; top: 236px; width: 80px; height: 56px; background: #221642; clip-path: polygon(0 60%, 100% 0, 100% 100%); }
+.script-bubble::after { content: ''; position: absolute; left: -56px; top: 246px; width: 66px; height: 36px; background: #fffaf0; clip-path: polygon(0 60%, 100% 0, 100% 100%); }
+.script-bubble p { font-weight: 700; line-height: 1.12; font-stretch: 90%; text-wrap: pretty; } .script-bubble p + p { margin-top: .4em; }
 
 .missing { display: grid; place-items: center; font: 800 80px/1 var(--text); }
 

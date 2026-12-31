@@ -91,6 +91,8 @@ function tvClue(content, game, now) {
   };
   if (category.format === 'letters') view.letters = entry.letters;
   if (entry.parts) view.parts = entry.parts;
+  // The room reads along while the host does the voice.
+  if (entry.script) view.script = entry.script;
   if (category.format === 'sort') view.names = entry.items.map((item) => item.name);
   for (const key of clue.shown) if (entry[key]) view[key] = entry[key];
 
