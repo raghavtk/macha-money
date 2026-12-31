@@ -174,7 +174,7 @@ A category file looks like this:
   | Format | Extra fields for each question |
   | --- | --- |
   | `text`, `review` | None |
-  | `sort` | `items`, each with a `name` and a `group` of `pokemon` or `pharmacy` |
+  | `sort` | `items`, each with a `name` and a `group` of `pokemon` or `pharmacy`. The TV shows the names, and on the answer stamps each one and picks out the only one in its group: the odd one out |
   | `script` | `script`, the lines the host reads out |
   | `pair`, `trio` | `parts`: two pieces of text for `pair`, three or four for `trio` |
   | `letters` | `letters`, the letters the answer must contain. Separate groups with a space, such as `CC OO` |

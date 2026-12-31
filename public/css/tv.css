@@ -137,12 +137,12 @@ body.idle { cursor: none; }
 .joined .links .hub { fill: var(--led); }
 
 .sorting { grid-template-columns: repeat(var(--n), 1fr); gap: 34px; align-items: stretch; padding: 14px 0 4px; }
-.sorting .card { position: relative; display: grid; grid-template: 1fr auto / minmax(0, 1fr); padding: 26px 30px 24px; border: 5px solid var(--ink); border-radius: 14px; background: #fff9; min-width: 0; container-type: inline-size; }
+.sorting .card { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 26px 30px 24px; border: 5px solid var(--ink); border-radius: 14px; background: #fff9; min-width: 0; container-type: inline-size; transition: opacity .2s, transform .2s; }
 .sorting .card strong { align-self: center; text-align: center; font: 800 104px/1 var(--text); font-stretch: 85%; padding-top: 18px; }
-.sorting .box { display: flex; align-items: center; gap: 18px; font: 600 40px/1 var(--text); font-size: min(40px, 17cqw); padding-top: 14px; }
-.sorting .box::before { content: ''; width: 36px; height: 36px; border: 5px solid var(--ink); border-radius: 6px; margin-top: -8px; flex: none; }
-.sorting .stamp { position: absolute; left: 50%; top: 74%; transform: translate(-50%, -50%) rotate(-9deg); padding: .265em .325em .09em; border: .133em solid currentColor; border-radius: .206em; font: 800 68px/1 var(--text); font-size: min(68px, 22.5cqw); font-stretch: 82%; background: #fffc; white-space: nowrap; }
-.joined .sorting .box { visibility: hidden; }
+.sorting .stamp { position: absolute; left: 50%; top: 78%; transform: translate(-50%, -50%) rotate(-9deg); padding: .265em .325em .09em; border: .133em solid currentColor; border-radius: .206em; font: 800 68px/1 var(--text); font-size: min(68px, 22.5cqw); font-stretch: 82%; background: #fffc; white-space: nowrap; }
+/* The answer is the one that does not belong. */
+.joined .sorting .card:not(.odd) { opacity: .4; }
+.joined .sorting .card.odd { background: #fff; box-shadow: 0 0 0 9px var(--led); transform: scale(1.04); }
 .stamp.pokemon { color: #c4161c; } .stamp.pharmacy { color: #0a7443; }
 .deal-in .stamp { animation: slam .2s calc(var(--n) * 150ms) both; }
 

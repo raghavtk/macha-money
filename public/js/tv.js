@@ -529,8 +529,7 @@ const BODIES = {
   text: (clue) => sheet(clue, h('div', { class: 'ask' }, box(150, clue.prompt))),
   letters: (clue) => sheet(clue, h('div', { class: 'ask letters' }, h('div', { class: 'route' }, clue.letters), box(112, clue.prompt))),
   sort: (clue) => sheet(clue, h('div', { class: 'ask sorting', style: { '--n': clue.names.length } },
-    clue.names.map((name) => h('div', { class: 'card' }, h('strong', {}, name),
-      h('div', {}, h('div', { class: 'box' }, 'Pokémon'), h('div', { class: 'box' }, 'Pharmacy')))))),
+    clue.names.map((name) => h('div', { class: 'card' }, h('strong', {}, name))))),
   pair: (clue) => h('div', { class: 'halves' },
     h('div', { class: 'paper' }, h('header', {}, h('h2', { data: { title: clue.title } }, clue.title), h('p', {}, clue.rule)), box(104, clue.parts[0])),
     h('div', { class: 'paper' }, h('header', { class: 'end' }, h('div', { class: 'fare' }, num(clue.points))), box(104, clue.parts[1]))),
@@ -569,8 +568,15 @@ const LATE = {
     for (let size = 104; size > 30 && names.some((name) => name.scrollWidth > name.clientWidth); size -= 2) {
       names.forEach((name) => { name.style.fontSize = `${size}px`; });
     }
-    if (!clue.groups) return el.querySelectorAll('.stamp').forEach((stamp) => stamp.remove());
-    return el.querySelectorAll('.card').forEach((card, i) => {
+    const cards = el.querySelectorAll('.card');
+    if (!clue.groups) {
+      cards.forEach((card) => card.classList.remove('odd'));
+      return el.querySelectorAll('.stamp').forEach((stamp) => stamp.remove());
+    }
+    // The odd one out is the only card in its group.
+    const oddOne = clue.groups.findIndex((group) => clue.groups.filter((other) => other === group).length === 1);
+    return cards.forEach((card, i) => {
+      card.classList.toggle('odd', i === oddOne);
       if ($('.stamp', card)) return;
       const group = clue.groups[i];
       card.append(h('div', { class: `stamp ${group}`, style: { '--n': i } }, group === 'pokemon' ? 'POKÉMON' : 'PHARMACY'));

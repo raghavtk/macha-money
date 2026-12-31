@@ -1,11 +1,11 @@
 {
   "title": "Pokémon or Paracetamol",
-  "rule": "Sort every name into Pokémon or pharmacy. You need them all right.",
+  "rule": "Spot the odd one out. One is a Pokémon and the rest are medicines, or the other way round.",
   "format": "sort",
   "clues": [
     {
       "prompt": "Dolo, Ditto, Digene",
-      "answer": "Pokémon: Ditto. Pharmacy: Dolo, Digene",
+      "answer": "Ditto",
       "items": [
         {
           "name": "Dolo",
@@ -19,11 +19,12 @@
           "name": "Digene",
           "group": "pharmacy"
         }
-      ]
+      ],
+      "hostNote": "The only Pokémon. The rest are medicines."
     },
     {
       "prompt": "Eevee, Evion, Eno",
-      "answer": "Pokémon: Eevee. Pharmacy: Evion, Eno",
+      "answer": "Eevee",
       "items": [
         {
           "name": "Eevee",
@@ -37,11 +38,12 @@
           "name": "Eno",
           "group": "pharmacy"
         }
-      ]
+      ],
+      "hostNote": "The only Pokémon. The rest are medicines."
     },
     {
       "prompt": "Metacin, Metapod, Pacimol, Crocin",
-      "answer": "Pokémon: Metapod. Pharmacy: Metacin, Pacimol, Crocin",
+      "answer": "Metapod",
       "items": [
         {
           "name": "Metacin",
@@ -59,11 +61,12 @@
           "name": "Crocin",
           "group": "pharmacy"
         }
-      ]
+      ],
+      "hostNote": "The only Pokémon. The rest are medicines."
     },
     {
       "prompt": "Electivire, Emolga, Efferalgan, Espurr",
-      "answer": "Pokémon: Electivire, Emolga, Espurr. Pharmacy: Efferalgan",
+      "answer": "Efferalgan",
       "items": [
         {
           "name": "Electivire",
@@ -81,11 +84,12 @@
           "name": "Espurr",
           "group": "pokemon"
         }
-      ]
+      ],
+      "hostNote": "The only medicine. The rest are Pokémon."
     },
     {
       "prompt": "Dolliv, Pawmot, Tafirol, Arboliva",
-      "answer": "Pokémon: Dolliv, Pawmot, Arboliva. Pharmacy: Tafirol",
+      "answer": "Tafirol",
       "items": [
         {
           "name": "Dolliv",
@@ -103,7 +107,8 @@
           "name": "Arboliva",
           "group": "pokemon"
         }
-      ]
+      ],
+      "hostNote": "The only medicine. The rest are Pokémon."
     }
   ]
 }
