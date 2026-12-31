@@ -5,9 +5,10 @@ data/
 
 # The answers. This repo is public, so keep the questions out of it.
 # If the repo becomes private, delete the next lines to back them up here.
-# Rapid Fire is the exception: its survey answers are meant to be shared.
+# Rapid Fire and the stakes question are the exception: they are meant to be shared.
 content/*
 !content/rapid-fire.json
+!content/stakes.json
 
 .claude/
 

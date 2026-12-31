@@ -1,0 +1,26 @@
+{
+  "questions": [
+    {
+      "id": "headlines-2026",
+      "category": "Headlines, 2026",
+      "format": "order",
+      "title": "Headlines, 2026",
+      "rule": "Put these five headlines in order, oldest to newest.",
+      "correctNeeded": 3,
+      "itemsOldestFirst": [
+        { "name": "Maduro is captured", "date": "3 Jan" },
+        { "name": "India wins the T20 World Cup", "date": "8 Mar" },
+        { "name": "Taylor Swift gets married", "date": "3 Jul" },
+        { "name": "Spain wins the FIFA World Cup", "date": "19 Jul" },
+        { "name": "GTA VI comes out", "date": "19 Nov" }
+      ],
+      "itemsAsShown": [
+        "Spain wins the FIFA World Cup",
+        "GTA VI comes out",
+        "Maduro is captured",
+        "Taylor Swift gets married",
+        "India wins the T20 World Cup"
+      ]
+    }
+  ]
+}

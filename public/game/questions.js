@@ -275,6 +275,12 @@ function checkStakesQuestion(question, say) {
   if (!Number.isInteger(needed) || needed < 1 || needed > items.length) {
     say(`"correctNeeded" should be a whole number from 1 to ${items.length}.`);
   }
+  const shown = question.itemsAsShown;
+  if (shown !== undefined) {
+    const names = items.map((item) => item?.name);
+    const fine = Array.isArray(shown) && shown.length === names.length && names.every((name) => shown.includes(name));
+    if (!fine) say('"itemsAsShown" should list every name in "itemsOldestFirst" once, in the order to show them.');
+  }
   return undefined;
 }
 

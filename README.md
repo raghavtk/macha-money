@@ -15,7 +15,7 @@ The next section is for the laptop. For the others, see [Put it on Cloudflare](#
 ## Start the game
 
 1. Install [Node.js](https://nodejs.org) 22 or newer, then run `npm install` in this folder. You do this once per laptop, with internet.
-2. Put your questions in the `content` folder, as described in [Change the questions](#change-the-questions). Only `content/rapid-fire.json` is in this repository. The other files hold the answers, so they stay on your laptop.
+2. Put your questions in the `content` folder, as described in [Change the questions](#change-the-questions). Only `content/rapid-fire.json` and `content/stakes.json` are in this repository. The other files hold the answers, so they stay on your laptop.
 3. Run:
 
    ```powershell
@@ -137,7 +137,7 @@ Everything is in the `content` folder. Save a file, and the game picks up the ch
 | --- | --- |
 | `show.json` | The name of the show, and the rounds in order |
 | `categories/<id>.json` | One category: its questions, easiest first, and its backups |
-| `stakes.json` | The questions for the stakes rounds. A question's `category` is optional, and only the host sees it |
+| `stakes.json` | The questions for the stakes rounds. A question's `category` is optional, and only the host sees it. An `order` question can have `itemsAsShown`, the names in the order the TV shows them. Without it, they are shuffled |
 | `rapid-fire.json` | The survey questions for Rapid Fire |
 
 ### Move a category to another board

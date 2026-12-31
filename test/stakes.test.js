@@ -207,6 +207,19 @@ test('a tie has two winners', async (t) => {
   assert.deepEqual(tv.view.standings.map(({ place }) => place), [1, 1, 3]);
 });
 
+test('an order question can set the order its items are shown in', async (t) => {
+  const content = knockOutQuiz();
+  const shown = ['Cat', 'Eel', 'Ant', 'Dog', 'Bee'];
+  content['stakes.json'].questions[0].itemsAsShown = shown;
+  const { host, tv } = await startedGame(t, { content });
+  await host.act('round', { to: 'last' });
+  await host.act('stakesPick', { question: 'zoo' });
+  await host.act('stakesNext');
+  await tv.until((view) => view.stakes.items);
+  assert.deepEqual(tv.view.stakes.items.map(({ letter, name }) => `${letter} ${name}`), ['A Cat', 'B Eel', 'C Ant', 'D Dog', 'E Bee']);
+  assert.deepEqual(host.view.stakes.solution.map(({ letter }) => letter), ['C', 'E', 'A', 'D', 'B'], 'the host sees the right order by letter');
+});
+
 test('teams stake blind, without even the category, and a low score can still stake the minimum', async (t) => {
   const { host, tv, phones } = await startedGame(t, { content: knockOutQuiz() });
   await host.act('score', { team: '1', points: 2500 });

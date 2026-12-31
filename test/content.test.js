@@ -99,6 +99,7 @@ test('problems in rapid fire and the stakes questions are spelled out', () => {
   assert.match(problemsAfter((f) => { f['rapid-fire.json'].secondsPerTeam = 'sixty'; }), /rapid-fire\.json.*secondsPerTeam/);
   assert.match(problemsAfter((f) => { delete f['rapid-fire.json']; }), /rapid-fire\.json.*missing/);
   assert.match(problemsAfter((f) => { f['stakes.json'].questions[0].correctNeeded = 9; }), /stakes\.json.*zoo.*correctNeeded/);
+  assert.match(problemsAfter((f) => { f['stakes.json'].questions[0].itemsAsShown = ['Ant', 'Bee', 'Cat', 'Dog', 'Emu']; }), /stakes\.json.*zoo.*itemsAsShown/);
   assert.match(problemsAfter((f) => { delete f['stakes.json'].questions[1].answer; }, knockOutQuiz()), /stakes\.json.*capitals.*answer/);
   assert.match(problemsAfter((f) => { f['stakes.json'].questions.length = 1; delete f['show.json'].rounds[1].question; }, knockOutQuiz()), /2 stakes rounds but only 1/);
 });

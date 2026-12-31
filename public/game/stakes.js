@@ -58,8 +58,15 @@ export function startStakes(game, env) {
 function ask(game, question, env) {
   // The round keeps its own copy, so an edit to the file cannot reorder it halfway through.
   const quiz = structuredClone(question);
-  const shuffle = quiz.format === 'order' ? shuffled(quiz.itemsOldestFirst.length, quiz.correctNeeded, env.random) : [];
+  const shuffle = quiz.format === 'order' ? orderToShow(quiz, env.random) : [];
   return { ...game, stakesUsed: [...game.stakesUsed, quiz.id], stakes: { ...game.stakes, step: 'wager', quiz, shuffle } };
+}
+
+/** The order the items go up in: the one the file asks for, or else a shuffle. */
+function orderToShow(quiz, random) {
+  const names = quiz.itemsOldestFirst.map(({ name }) => name);
+  if (quiz.itemsAsShown) return quiz.itemsAsShown.map((name) => names.indexOf(name));
+  return shuffled(names.length, quiz.correctNeeded, random);
 }
 
 /** Keeps the order a team gave, so the stops can show which ones it had right. */
