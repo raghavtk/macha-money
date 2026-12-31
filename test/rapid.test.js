@@ -49,6 +49,29 @@ test('the lowest score goes first, and the TV shows only the question the host i
   await phones[3].until((view) => view.state === 'rapidNext');
 });
 
+test('a finale from zero starts the teams still playing at 0, lets the lower one go first, and the winner is whoever scores more', async (t) => {
+  const content = quiz();
+  content['show.json'].rounds[1].fromZero = true;
+  const { host, tv } = await atRapidFire(t, { content });
+  assert.deepEqual(scores(host.view), { 1: 0, 2: 0, 3: 0 });
+  assert.equal(host.view.rapid.next, '2', 'team 2 was lowest before the finale');
+
+  await playTurn(host);
+  await host.say('2', 0, 'hidden top 1');
+  await playTurn(host);
+  await host.say('3', 0, 'hidden last 1');
+  await playTurn(host);
+  await host.act('rapidReveal');
+  while (host.view.rapid.upNext) await host.act('rapidReveal');
+  assert.deepEqual(scores(host.view), { 1: 0, 2: 40, 3: 5 });
+  await host.act('finish');
+  await tv.until((view) => view.phase === 'winner');
+  assert.equal(tv.view.standings[0].team, '2', 'team 2 was last on the boards, but won the finale');
+
+  while (host.view.phase !== 'board') await host.undo();
+  assert.deepEqual(scores(host.view), { 1: 500, 2: -100, 3: 300 }, 'undo brings the board scores back');
+});
+
 test('a typed answer matches the survey whatever its case, spaces or punctuation', async (t) => {
   const { host } = await atRapidFire(t);
   await playTurn(host);

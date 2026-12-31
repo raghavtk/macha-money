@@ -1,8 +1,7 @@
 {
-  "title": "General Knowledge",
-  "secretTitle": "Bofa Deez",
-  "rule": "Just name it.",
-  "hostRule": "Every answer is a deez nuts joke. Reveal the answer, then land the punchline. The first team to say the punchline gets the bonus.",
+  "title": "Bofa Deez",
+  "rule": "Every answer is a deez nuts joke. Answer first, then hit them with the punchline.",
+  "hostRule": "Reveal the answer, then land the punchline. The first team to say the punchline gets the bonus.",
   "format": "punchline",
   "clues": [
     {
@@ -30,5 +29,6 @@
       "answer": "Imagine Dragons",
       "punchline": "Imagine draggin’ deez nuts"
     }
-  ]
+  ],
+  "transition": "book"
 }

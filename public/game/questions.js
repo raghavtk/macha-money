@@ -131,7 +131,10 @@ const ROUNDS = {
     return { knockOut: Boolean(round.knockOut), question: round.question ?? null };
   },
 
-  rapid: () => ({}),
+  rapid(round, where) {
+    if (round.fromZero !== undefined && typeof round.fromZero !== 'boolean') where('"fromZero" should be true or false.');
+    return { fromZero: Boolean(round.fromZero) };
+  },
 };
 
 // ---------------------------------------------------------------- checks

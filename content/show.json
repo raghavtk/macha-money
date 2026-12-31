@@ -52,7 +52,8 @@
     {
       "type": "rapid",
       "id": "rapid-fire",
-      "name": "Rapid Fire"
+      "name": "Rapid Fire",
+      "fromZero": true
     }
   ]
 }

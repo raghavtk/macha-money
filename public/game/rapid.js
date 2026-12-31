@@ -6,17 +6,30 @@
 
 import { addScore, inPhase, lowest, newTimer, paused, playerOf, playing, refuse, running, teamOf } from './basics.js';
 
-export const freshRapid = () => ({ next: null, turn: null, done: [], questions: null, answers: {}, shown: null });
+export const freshRapid = () => ({ next: null, turn: null, done: [], questions: null, answers: {}, shown: null, carried: null });
 
 /** A game saved before rapid fire had a survey has nothing in it worth keeping. */
 export const upToDate = (rapid) => (rapid && 'answers' in rapid ? rapid : freshRapid());
 
 export const waitingForRapid = (game) => playing(game).filter(({ id }) => !game.rapid.done.includes(id));
 
-/** Who plays next: the team the host chose, or else the lowest score still waiting. */
+/** Who plays next: the team the host chose, or else the lowest score still waiting. After a fresh start, the score before it counts. */
 export function nextInRapid(game) {
   const waiting = waitingForRapid(game);
-  return waiting.find(({ id }) => id === game.rapid.next) ?? lowest(waiting);
+  const { carried } = game.rapid;
+  const before = waiting.map((team) => ({ ...team, score: carried?.[team.id] ?? team.score }));
+  return waiting.find(({ id }) => id === game.rapid.next) ?? waiting.find(({ id }) => id === lowest(before)?.id);
+}
+
+/** The finale can start every team still playing from zero. Their scores before it are kept, to pick who goes first. */
+export function startRapid(game, round) {
+  if (!round.fromZero || game.rapid.carried) return game;
+  const carried = Object.fromEntries(playing(game).map(({ id, score }) => [id, score]));
+  return {
+    ...game,
+    teams: game.teams.map((team) => (team.out ? team : { ...team, score: 0 })),
+    rapid: { ...game.rapid, carried },
+  };
 }
 
 /** The questions. The first turn keeps its own copy, so an edit to the file cannot change them halfway. */

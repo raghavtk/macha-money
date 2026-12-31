@@ -4,7 +4,7 @@
 // files of their own.
 
 import { addScore, inPhase, newTimer, paused, playerOf, playing, raceOf, refuse, running, teamOf, withRace, worthTo } from './basics.js';
-import { freshRapid, rapidActions, rapidTimeUp } from './rapid.js';
+import { freshRapid, rapidActions, rapidTimeUp, startRapid } from './rapid.js';
 import { boardOf, boardsOf, roundsOf } from './rounds.js';
 import { allSettled, knockOutChoices, stakesActions, startStakes } from './stakes.js';
 
@@ -307,6 +307,7 @@ function enter(game, round, env) {
   const next = { ...game, round: round.id };
   const label = `go to ${round.name}`;
   if (round.kind === 'stakes') return { game: startStakes(next, env), label, cue: { kind: 'stakes' } };
+  if (round.kind === 'rapid') return { game: { ...startRapid(next, round), phase: 'rapid' }, label, cue: { kind: 'rapid' } };
   return { game: { ...next, phase: round.kind }, label, cue: { kind: round.kind } };
 }
 
