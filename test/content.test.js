@@ -92,12 +92,22 @@ test('mistakes in the list of rounds are spelled out', () => {
 });
 
 test('problems in rapid fire and the stakes questions are spelled out', () => {
-  assert.match(problemsAfter((f) => { delete f['rapid-fire.json'].sets[1].questions[2].answer; }), /rapid-fire\.json.*Envelope y.*question 3.*answer/);
+  assert.match(problemsAfter((f) => { delete f['rapid-fire.json'].questions[1].answers[2].points; }), /rapid-fire\.json.*question 2.*hidden Last 2.*points/);
+  assert.match(problemsAfter((f) => { f['rapid-fire.json'].questions[0].answers.push({ answer: 'HIDDEN top 1!', points: 3 }); }), /rapid-fire\.json.*question 1.*twice/);
+  assert.match(problemsAfter((f) => { f['rapid-fire.json'].questions[2].answers = []; }), /rapid-fire\.json.*question 3.*answers/);
+  assert.match(problemsAfter((f) => { f['rapid-fire.json'] = { title: 'Old', secondsPerTeam: 60, pointsPerAnswer: 100, sets: [] }; }), /rapid-fire\.json.*envelopes.*README/);
   assert.match(problemsAfter((f) => { f['rapid-fire.json'].secondsPerTeam = 'sixty'; }), /rapid-fire\.json.*secondsPerTeam/);
   assert.match(problemsAfter((f) => { delete f['rapid-fire.json']; }), /rapid-fire\.json.*missing/);
   assert.match(problemsAfter((f) => { f['stakes.json'].questions[0].correctNeeded = 9; }), /stakes\.json.*zoo.*correctNeeded/);
   assert.match(problemsAfter((f) => { delete f['stakes.json'].questions[1].answer; }, knockOutQuiz()), /stakes\.json.*capitals.*answer/);
   assert.match(problemsAfter((f) => { f['stakes.json'].questions.length = 1; delete f['show.json'].rounds[1].question; }, knockOutQuiz()), /2 stakes rounds but only 1/);
+});
+
+test('a stakes question needs no category, because the teams never see one', () => {
+  const files = knockOutQuiz();
+  for (const question of files['stakes.json'].questions) delete question.category;
+  const result = parse(files);
+  assert.equal(result.ok, true, result.problems?.join('\n'));
 });
 
 test('every problem is listed at once', () => {

@@ -77,7 +77,7 @@ test('with the buzzers off, phones do nothing and the host runs the game alone',
   await host.act('close');
 
   await host.act('round', { to: 'last' });
-  phones[1].send({ type: 'wager', amount: 100 });
+  phones[1].send({ type: 'stake', amount: 100 });
   await phones[1].until((_, { refusals }) => refusals.length === 2);
   host.send({ type: 'wager', team: '1', amount: 100 });
   await host.until((view) => view.stakes.entries[0].wager === 100);

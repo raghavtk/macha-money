@@ -93,10 +93,15 @@ input { width: 100%; min-height: 48px; padding: 10px 14px 6px; border-radius: 10
 /* Rapid fire */
 .clue .quick { font-size: 32px; font-weight: 700; }
 .clock { font-size: 26px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; line-height: 1; }
-.upnext { color: var(--soft); }
-.marked { display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: left; background: var(--panel); font-weight: 500; }
-.marked strong { display: block; font-size: 21px; margin-top: 3px; }
-.tick { flex: none; padding: 8px 12px 4px; border-radius: 9px; background: #4a2633; font-size: 16px; font-weight: 700; } .tick.yes { background: var(--go); color: #04230f; } .tick.bell { background: var(--mustard); color: #1c0d02; }
+.survey { display: flex; flex-wrap: wrap; gap: 6px; } .survey span { padding: 6px 10px 3px; border-radius: 8px; background: var(--panel); font-weight: 600; font-size: 16px; } .survey b { margin-left: 8px; color: var(--mustard); }
+.survey-q { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: #22101a; } .survey-q h3 { font-size: 20px; }
+.said { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--panel); border-left: 10px solid var(--c); }
+.said.next { outline: 3px solid var(--mustard); outline-offset: 2px; }
+.said .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; font-weight: 800; } .said .line span { font-weight: 600; color: var(--soft); } .said .line .good { color: var(--go); }
+.said input:disabled { opacity: .6; }
+.repeat { padding: 7px 12px 4px; border-radius: 8px; background: var(--stop); color: #2c0402; font-weight: 700; }
+.earlier { padding: 10px 14px 7px; border-radius: 10px; background: var(--panel); border-left: 10px solid var(--c); font-size: 19px; } .earlier b { font-size: 25px; }
+.jumps { display: flex; flex-wrap: wrap; gap: 6px; } .jumps button { min-width: 54px; } .jumps button[aria-pressed=true] { background: var(--cream); color: #1c0d02; opacity: 1; } .jumps button.has::after { content: ' ✓'; }
 .entry .line button { min-height: 40px; padding: 8px 14px 4px; font-size: 16px; }
 .choice { border-left-color: var(--line); gap: 5px; } .choice.used { opacity: .5; }
 

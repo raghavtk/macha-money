@@ -301,7 +301,7 @@ function answerOut(game, env) {
 /** Refuses while the round on the TV still has something to settle. */
 function canLeave(game, content) {
   if (!['board', 'rapid', 'stakes'].includes(game.phase)) refuse('That does not work on this screen.');
-  if (game.phase === 'rapid' && game.rapid.turn) refuse('Finish this envelope first.');
+  if (game.phase === 'rapid' && game.rapid.turn) refuse('Finish this turn first.');
   if (game.phase !== 'stakes' || game.stakes.step === 'pick') return;
   if (!allShown(game)) refuse('Finish the stakes first.');
   if (knockOutChoices(game, content).length) refuse('Decide who goes out first.');

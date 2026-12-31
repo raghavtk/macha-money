@@ -4,10 +4,12 @@
 //   show.json              the name of the show and its rounds, in order
 //   categories/<id>.json   one category each, with its questions easiest first
 //   stakes.json            the questions for the stakes rounds
-//   rapid-fire.json        the envelopes for rapid fire
+//   rapid-fire.json        the survey questions for rapid fire
 //
 // The files belong to whoever writes the questions, so nothing here writes to
 // them. Every problem is reported in words that name the file and the question.
+
+import { sameWords } from './rapid.js';
 
 const FORMATS = {
   text: {},
@@ -211,25 +213,28 @@ function readRapidFire(rapid, say, warnings) {
   if (!isObject(rapid)) return void say('this file is missing, or it is not an object.');
   if (!isText(rapid.title)) say('"title" is missing.');
   if (!isPositive(rapid.secondsPerTeam)) say('"secondsPerTeam" should be a number above 0.');
-  if (!isPositive(rapid.pointsPerAnswer)) say('"pointsPerAnswer" should be a number above 0.');
-  if (!Array.isArray(rapid.sets) || rapid.sets.length === 0) return void say('"sets" needs at least one envelope.');
+  if (rapid.pointsPerAnswer !== undefined) warnings.push(`${RAPID}: "pointsPerAnswer" is not used any more. Each survey answer has its own "points".`);
+  if (rapid.sets !== undefined && rapid.questions === undefined) {
+    return void say('the envelopes in "sets" are gone. Every team now answers the same "questions", and each question lists its survey "answers" with their "points". The README has an example.');
+  }
+  if (!Array.isArray(rapid.questions) || rapid.questions.length === 0) return void say('"questions" needs at least one question.');
 
-  const ids = new Set();
-  rapid.sets.forEach((set, i) => {
-    const name = isText(set?.title) ? `"${set.title}"` : `envelope ${i + 1}`;
-    if (!isObject(set)) return say(`${name} should be an object.`);
-    if (!isText(set.title)) say(`${name} has no "title".`);
-    if (!isText(set.id)) say(`${name} has no "id". Each envelope needs its own.`);
-    else if (ids.has(set.id)) say(`${name} has the id "${set.id}", which another envelope uses too.`);
-    ids.add(set.id);
-    if (!Array.isArray(set.questions) || set.questions.length === 0) return say(`${name} has no "questions".`);
-    return set.questions.forEach((question, n) => {
-      if (!isText(question?.prompt)) say(`${name}, question ${n + 1}: "prompt" is missing.`);
-      if (!isText(question?.answer)) say(`${name}, question ${n + 1}: "answer" is missing.`);
-      if (question?.hostNote !== undefined && !isText(question.hostNote)) say(`${name}, question ${n + 1}: "hostNote" should be text.`);
+  rapid.questions.forEach((question, n) => {
+    const where = (what) => say(`question ${n + 1}: ${what}`);
+    if (!isObject(question)) return where('this should be an object with a "prompt" and its "answers".');
+    if (!isText(question.prompt)) where('"prompt" is missing.');
+    if (question.hostNote !== undefined && !isText(question.hostNote)) where('"hostNote" should be text.');
+    if (!Array.isArray(question.answers) || question.answers.length === 0) return where('"answers" needs at least one survey answer, such as { "answer": "Silk Board", "points": 40 }.');
+    const seen = new Set();
+    return question.answers.forEach((entry, i) => {
+      const name = isText(entry?.answer) ? `"${entry.answer}"` : `answer ${i + 1}`;
+      if (!isText(entry?.answer)) where(`${name} has no "answer".`);
+      if (!(isPositive(entry?.points) && Number.isInteger(entry.points))) where(`${name} should have "points", a whole number above 0.`);
+      const words = isText(entry?.answer) ? sameWords(entry.answer) : '';
+      if (words && seen.has(words)) where(`${name} is on the list twice.`);
+      seen.add(words);
     });
   });
-  if (rapid.sets.length < 4) warnings.push(`${RAPID}: there are only ${rapid.sets.length} envelopes, so with more teams than that somebody misses out.`);
   return rapid;
 }
 
@@ -245,7 +250,7 @@ function readStakes(stakes, say) {
     if (!isText(question.id)) where('"id" is missing. Each question needs its own.');
     else if (ids.has(question.id)) where('another question has the same id.');
     ids.add(question.id);
-    if (!isText(question.category)) where('"category" is missing. It is all the teams see before they stake.');
+    if (question.category !== undefined && !isText(question.category)) where('"category" should be text. Only the host sees it, to tell the questions apart.');
     return checkStakesQuestion(question, where);
   });
   return stakes;

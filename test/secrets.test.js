@@ -54,11 +54,12 @@ test('the meaning, the hint, the answer and the punchline each arrive only when 
 });
 
 test('the stakes round keeps dates and the right order off the TV and phones, and a stake until its team plays for it', async (t) => {
-  const { host, tv, phones } = await startedGame(t);
+  const { world, host, tv, phones } = await startedGame(t);
   await host.act('round', { to: 'last' });
   await phones[1].until((view) => view.state === 'wager');
-  phones[1].send({ type: 'wager', amount: 137 });
-  await phones[1].until((view) => view.wager === 137);
+  const mate = await world.connect('phone', { team: '1' });
+  for (const phone of [phones[1], mate]) phone.send({ type: 'stake', amount: 137 });
+  await phones[1].until((view) => view.ready && view.wager === 137);
   await host.act('stakesNext');
   await host.act('openBuzzers');
   await phones[1].until((view) => view.state === 'open');

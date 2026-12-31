@@ -1,71 +1,92 @@
-// Rapid fire. One team at a time opens an envelope and answers as many of its
-// questions as it can before the clock runs out. Nobody buzzes, nothing is
-// deducted.
+// Rapid fire, played like a survey show. Every team in the finale answers the
+// same questions out loud, one team at a time, against the clock. The host types
+// in what each team said, and an answer that is on the survey scores what the
+// survey gave it. Then the TV reveals it all, question by question: a team's
+// answer, then its points, then the next team's.
 
 import { addScore, inPhase, lowest, newTimer, paused, playerOf, playing, refuse, running, teamOf } from './basics.js';
 
-export const freshRapid = () => ({ next: null, turn: null, done: [] });
+export const freshRapid = () => ({ next: null, turn: null, done: [], questions: null, answers: {}, shown: null });
 
-export const waitingForRapid = (game) => playing(game).filter(({ id }) => !game.rapid.done.some((result) => result.team === id));
+/** A game saved before rapid fire had a survey has nothing in it worth keeping. */
+export const upToDate = (rapid) => (rapid && 'answers' in rapid ? rapid : freshRapid());
 
-/** Who picks next: the team the host chose, or else the lowest score still waiting. */
+export const waitingForRapid = (game) => playing(game).filter(({ id }) => !game.rapid.done.includes(id));
+
+/** Who plays next: the team the host chose, or else the lowest score still waiting. */
 export function nextInRapid(game) {
   const waiting = waitingForRapid(game);
   return waiting.find(({ id }) => id === game.rapid.next) ?? lowest(waiting);
 }
 
-/** How many questions the team has heard, counting the one it is on. */
-export const asked = ({ step, marks, questions, heard }) => {
-  if (step === 'ready') return 0;
-  return step === 'over' ? heard : Math.min(marks.length + 1, questions.length);
-};
+/** The questions. The first turn keeps its own copy, so an edit to the file cannot change them halfway. */
+export const questionsOf = (game, content) => game.rapid.questions ?? content?.rapidFire?.questions ?? [];
 
-/** What the host can say about a question. Only a right answer moves points. */
-const MARKS = { right: 'right', wrong: 'wrong', pass: 'passed' };
-const CUES = { right: 'rapidRight', wrong: 'rapidWrong', pass: 'rapidPass' };
+const MAX_ANSWER = 60;
 
-export const rightCount = (turn) => turn.marks.filter((mark) => mark === 'right').length;
+/** Upper and lower case, spaces and punctuation make no difference to a match. */
+export const sameWords = (text) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
 
-const withTurn = (game, changes) => ({ ...game, rapid: { ...game.rapid, turn: { ...game.rapid.turn, ...changes } } });
+/** The survey answer that a team's words match, or null. */
+export function matchOf(question, text) {
+  const words = sameWords(text ?? '');
+  if (!words) return null;
+  return question.answers.find(({ answer }) => sameWords(answer) === words) ?? null;
+}
+
+/** The teams whose answers can be typed in: those that have played, and the one playing now. */
+export function answering(game) {
+  const { done, turn } = game.rapid;
+  return turn && turn.step !== 'ready' ? [...done, turn.team] : done;
+}
+
+/** Everything the reveal shows, in order. */
+export function revealSteps(game) {
+  const { done, questions } = game.rapid;
+  return (questions ?? []).flatMap((_, question) => done.flatMap((team) => ['answer', 'points'].map((part) => ({ question, team, part }))));
+}
+
+/** Whether the room has seen a team's answer to a question, or its points. */
+export function isShown(game, team, question, part = 'answer') {
+  const { done, shown } = game.rapid;
+  const at = done.indexOf(team);
+  if (shown === null || at === -1) return false;
+  return shown > (question * done.length + at) * 2 + (part === 'points' ? 1 : 0);
+}
+
+export const pointsFor = (game, team, question) => matchOf(game.rapid.questions[question], game.rapid.answers[team]?.[question])?.points ?? 0;
+
+const withRapid = (game, changes) => ({ ...game, rapid: { ...game.rapid, ...changes } });
+const withTurn = (game, changes) => withRapid(game, { turn: { ...game.rapid.turn, ...changes } });
 
 function turnOf(game) {
   inPhase(game, 'rapid');
-  return game.rapid.turn ?? refuse('Pick an envelope first.');
+  return game.rapid.turn ?? refuse('Start a turn first.');
+}
+
+function betweenTurns(game) {
+  inPhase(game, 'rapid');
+  if (game.rapid.turn) refuse('Finish this turn first.');
 }
 
 export const rapidActions = {
   rapidTeam(game, { team }) {
-    inPhase(game, 'rapid');
-    if (game.rapid.turn) refuse('Finish this envelope first.');
+    betweenTurns(game);
     const { name } = playerOf(game, team);
     if (!waitingForRapid(game).some(({ id }) => id === team)) refuse(`${name} has had its turn.`);
-    return { game: { ...game, rapid: { ...game.rapid, next: team } }, label: `${name} goes next`, cue: { kind: 'show' } };
+    return { game: withRapid(game, { next: team }), label: `${name} goes next`, cue: { kind: 'show' } };
   },
 
-  rapidOpen(game, { set: id }, env) {
-    inPhase(game, 'rapid');
-    if (game.rapid.turn) refuse('Finish this envelope first.');
+  rapidOpen(game, _, env) {
+    betweenTurns(game);
     const { rapidFire } = env.content;
-    const set = rapidFire?.sets.find((s) => s.id === id) ?? refuse('That envelope is no longer in the questions.');
-    if (game.rapid.done.some((result) => result.set === id)) refuse(`${set.title} has been used.`);
+    if (!rapidFire) refuse('Rapid fire is no longer in the questions.');
     const team = nextInRapid(game) ?? refuse('Every team has had its turn.');
-    const turn = {
-      id: env.nextId(),
-      team: team.id,
-      set: id,
-      title: set.title,
-      // The turn keeps its own copy, so an edit to the file cannot change a question halfway through.
-      questions: structuredClone(set.questions),
-      points: rapidFire.pointsPerAnswer,
-      step: 'ready',
-      marks: [],
-      heard: 0,
-      timer: newTimer(rapidFire.secondsPerTeam),
-    };
+    const turn = { id: env.nextId(), team: team.id, step: 'ready', at: 0, timer: newTimer(rapidFire.secondsPerTeam) };
     return {
-      game: { ...game, rapid: { ...game.rapid, turn } },
-      label: `open ${set.title} for ${team.name}`,
-      cue: { kind: 'envelope', team: team.id },
+      game: withRapid(game, { questions: game.rapid.questions ?? structuredClone(rapidFire.questions), turn }),
+      label: `start ${team.name}'s turn`,
+      cue: { kind: 'rapidTurn', team: team.id },
     };
   },
 
@@ -87,51 +108,84 @@ export const rapidActions = {
     return { game: withTurn(game, { timer: paused(turn.timer, env.now) }), label: null, cue: { kind: 'show' } };
   },
 
-  /**
-   * Marks one question. The one being asked moves the team on to the next.
-   * An earlier one, or any after the bell, is a correction and only moves points.
-   */
-  rapidMark(game, { turn: turnId, question, mark }, env) {
+  /** Puts any question on the TV. A team that passed comes back to it this way. */
+  rapidMove(game, { turn: turnId, to }) {
     const turn = turnOf(game);
-    if (!Object.hasOwn(MARKS, mark)) refuse('Mark it right, wrong or pass.');
-    if (turnId !== turn.id) refuse('That envelope is closed.');
-    if (!Number.isInteger(question) || question < 0 || question >= asked(turn)) refuse('That question has not been asked.');
-    const isNew = question === turn.marks.length;
-    if (!isNew && question > turn.marks.length) refuse('Mark the questions in order.');
-    if (turn.marks[question] === mark) refuse('That is how it is marked already.');
+    if (turnId !== turn.id) refuse('That turn is over.');
+    if (turn.step !== 'running') refuse(turn.step === 'ready' ? 'Start the clock first.' : 'This turn is over.');
+    if (!Number.isInteger(to) || to < 0 || to >= game.rapid.questions.length) refuse('There is no such question.');
+    if (to === turn.at) refuse('That question is on the TV already.');
+    return { game: withTurn(game, { at: to }), label: null, cue: { kind: 'rapidMove' } };
+  },
 
-    const marks = [...turn.marks];
-    marks[question] = mark;
-    const change = (rightCount({ marks }) - rightCount(turn)) * turn.points;
-    const finished = turn.step === 'running' && marks.length === turn.questions.length;
+  /** The team got through every question before the bell. */
+  rapidEnd(game, _, env) {
+    const turn = turnOf(game);
+    if (turn.step !== 'running') refuse('The clock has not started.');
     const { name } = teamOf(game, turn.team);
-    const live = isNew && turn.step === 'running';
-    return {
-      game: addScore(
-        withTurn(game, { marks, ...(finished && { step: 'over', heard: marks.length, timer: paused(turn.timer, env.now) }) }),
-        turn.team,
-        change,
-      ),
-      label: `${name}, question ${question + 1} ${MARKS[mark]}`,
-      cue: live ? { kind: CUES[mark], team: turn.team } : { kind: 'score', team: turn.team },
-    };
+    return { game: withTurn(game, { step: 'over', timer: paused(turn.timer, env.now) }), label: `end ${name}'s turn`, cue: { kind: 'rapidEnd' } };
   },
 
   rapidClose(game) {
     const turn = turnOf(game);
     if (turn.step !== 'over') refuse('This team is still playing.');
-    const right = rightCount(turn);
-    const result = { team: turn.team, set: turn.set, right, points: right * turn.points };
+    const { name } = teamOf(game, turn.team);
     return {
-      game: { ...game, rapid: { next: null, turn: null, done: [...game.rapid.done, result] } },
-      label: `close ${turn.title}`,
+      game: withRapid(game, { next: null, turn: null, done: [...game.rapid.done, turn.team] }),
+      label: `close ${name}'s turn`,
       cue: { kind: 'close' },
+    };
+  },
+
+  /** What a team said, as the host types it in. Nothing at all means no answer. */
+  rapidAnswer(game, { team, question, text }) {
+    inPhase(game, 'rapid');
+    const { name } = teamOf(game, team);
+    if (!answering(game).includes(team)) refuse(`${name} has not played yet.`);
+    const { questions, answers } = game.rapid;
+    if (!Number.isInteger(question) || question < 0 || question >= questions.length) refuse('There is no such question.');
+    if (typeof text !== 'string') refuse('An answer should be text.');
+    if (isShown(game, team, question)) refuse('That answer is on the TV already. Undo the reveal to change it.');
+    const said = text.trim().replace(/\s+/g, ' ').slice(0, MAX_ANSWER);
+    // A match is kept in the survey's own words, so the host can see it was found.
+    const kept = matchOf(questions[question], said)?.answer ?? said;
+    const list = questions.map((_, i) => answers[team]?.[i] ?? '');
+    if (list[question] === kept) refuse('That is the answer already.');
+    list[question] = kept;
+    return {
+      game: withRapid(game, { answers: { ...answers, [team]: list } }),
+      label: `${name}'s answer to question ${question + 1}`,
+      cue: { kind: 'note' },
+    };
+  },
+
+  /** Puts the next thing on the TV: a team's answer, or the points it scored. */
+  rapidReveal(game) {
+    betweenTurns(game);
+    const { shown, done } = game.rapid;
+    if (shown === null) {
+      const waiting = nextInRapid(game);
+      if (waiting) refuse(`${waiting.name} has not played yet.`);
+      if (!done.length) refuse('Nobody has played yet.');
+      return { game: withRapid(game, { shown: 0 }), label: 'start the reveal', cue: { kind: 'rapidBoard' } };
+    }
+    const step = revealSteps(game)[shown] ?? refuse('Everything is on the TV.');
+    const { name } = teamOf(game, step.team);
+    const next = withRapid(game, { shown: shown + 1 });
+    const number = step.question + 1;
+    if (step.part === 'answer') {
+      return { game: next, label: `show ${name}'s answer to question ${number}`, cue: { kind: 'rapidAnswer', team: step.team } };
+    }
+    const points = pointsFor(game, step.team, step.question);
+    return {
+      game: addScore(next, step.team, points),
+      label: `show ${name}'s points for question ${number}`,
+      cue: { kind: points ? 'rapidRight' : 'rapidWrong', team: step.team, points },
     };
   },
 };
 
-/** The bell. The question in the air still counts as asked, so the host can mark it. */
+/** The bell. The host can still type in what the team said. */
 export function rapidTimeUp(game) {
-  const { turn } = game.rapid;
-  return withTurn(game, { step: 'over', heard: asked(turn), timer: { ...turn.timer, left: 0, endsAt: null } });
+  return withTurn(game, { step: 'over', timer: { ...game.rapid.turn.timer, left: 0, endsAt: null } });
 }

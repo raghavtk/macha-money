@@ -50,7 +50,7 @@ ledFonts().then(() => {
 
 const teamList = () => view.teams;
 const team = (teamId) => view.teams.find((t) => t.id === teamId);
-const buzzPattern = { open: [35], you: [90, 50, 90, 50, 200], yourTeam: [90], late: [25], locked: [260], won: [60, 40, 60], rapidPick: [90], rapidGo: [200], champion: [100, 60, 100, 60, 400] };
+const buzzPattern = { open: [35], you: [90, 50, 90, 50, 200], yourTeam: [90], late: [25], locked: [260], won: [60, 40, 60], rapidNext: [90], rapidGo: [200], champion: [100, 60, 100, 60, 400] };
 
 // ---------------------------------------------------------------- drawing
 
@@ -71,7 +71,7 @@ function draw() {
   // A screen is rebuilt only when it becomes a different one. Rebuilding under a
   // finger loses the tap, and teammates change these screens all the time.
   const parts = [state, view.round, mine?.name, mine?.colour, view.points, view.place, view.by && team(view.by).name, view.phase === 'lobby',
-    (state === 'pick' ? teamList() : []).map(({ id: teamId }) => teamId).join(), view.max, view.category];
+    (state === 'pick' ? teamList() : []).map(({ id: teamId }) => teamId).join(), view.max];
   const key = JSON.stringify(parts);
   const before = shown && JSON.parse(shown)[0];
   if (key !== shown) {
@@ -89,10 +89,11 @@ function sign() {
   const colour = me ? hexOf(team(me)) : undefined;
   const text = {
     pick: 'TICKETS PLEASE', wait: view.phase === 'lobby' ? 'YOU ARE ON' : 'WATCH THE TV', hold: 'NOT YET', open: view.steal ? 'STEAL IT' : 'BUZZ IN', you: 'YOU ARE FIRST', yourTeam: 'YOUR TEAM IS IN',
-    late: 'TOO LATE', locked: 'HOLD ON!', timeUp: 'TIME UP', won: 'RIGHT, RIGHT!', wager: 'YOUR STAKE', off: 'WATCH THE TV', out: 'LAST STOP', rapidPick: 'YOUR TURN', rapidReady: 'GET READY', rapidGo: 'NON-STOP', champion: 'WINNER', runnerUp: 'LAST STOP',
+    late: 'TOO LATE', locked: 'HOLD ON!', timeUp: 'TIME UP', won: 'RIGHT, RIGHT!', wager: 'YOUR STAKE', off: 'WATCH THE TV', out: 'LAST STOP', rapidNext: 'YOUR TURN', rapidReady: 'GET READY', rapidGo: 'NON-STOP', champion: 'WINNER', runnerUp: 'LAST STOP',
   }[state];
-  const alarm = ['late', 'locked', 'timeUp', 'out'].includes(state);
-  led.show({ rows: 24, enter: 'wipe', lines: [{ text, colour: alarm ? '#ff4a3d' : ['open', 'won', 'champion', 'rapidPick', 'rapidGo'].includes(state) ? colour : undefined }] });
+  const clash = state === 'wager' && !view.ready && view.mine === null && view.mismatch;
+  const alarm = ['late', 'locked', 'timeUp', 'out'].includes(state) || clash;
+  led.show({ rows: 24, enter: 'wipe', lines: [{ text: clash ? 'NOT MATCHING' : text, colour: alarm ? '#ff4a3d' : ['open', 'won', 'champion', 'rapidNext', 'rapidGo'].includes(state) ? colour : undefined }] });
 }
 
 const shout = (big, small) => h('div', { class: 'shout' }, h('strong', {}, big), small && h('span', {}, small));
@@ -131,7 +132,7 @@ const SCREENS = {
   late: () => shout('TOO LATE', `${team(view.by).name} got in first. If they get it wrong, you can steal.`),
   locked: () => shout('LOCKED OUT', `That cost you ${inPoints(view.points)}.${view.phase === 'stakes' ? '' : ' You are back on the next ticket.'}`),
   won: () => shout(signed(view.points), 'Right, right!'),
-  rapidPick: () => shout('PICK ONE', 'Choose an envelope on the TV and tell the host.'),
+  rapidNext: () => shout('UP NEXT', 'Your team plays next. The host starts your turn.'),
   rapidReady: () => shout('READY?', 'Your whole team can answer. Say pass to skip.'),
   rapidGo: () => shout('SHOUT!', 'Say your answers out loud. Say pass to skip.'),
   champion: () => shout('YOU WON', 'Drinks are on everyone else'),
@@ -139,24 +140,43 @@ const SCREENS = {
 
   wager() {
     let dragging = false;
+    let chosen = view.mine ?? view.wager;
+    let mismatchSeen = view.mismatch?.id ?? null;
+    const locked = () => view.ready || view.mine !== null;
     const title = h('h1');
     const amount = h('div', { class: 'amount' });
-    const lock = h('button', { class: 'lock', onclick: () => { settle(); line.send({ type: 'ready', on: !view.ready }); } });
+    const note = h('p');
+    const lock = h('button', { class: 'lock', onclick: () => {
+      settle();
+      line.send(locked() ? { type: 'ready', on: false } : { type: 'stake', amount: chosen });
+    } });
     const slider = h('input', { type: 'range', min: '0', max: String(view.max), step: view.max % 100 ? '1' : '100', 'aria-label': 'Your stake' });
     const show = (wager) => { slider.value = wager; amount.textContent = num(wager); };
-    const set = (wager) => { show(wager); line.send({ type: 'wager', amount: wager }); };
+    const set = (wager) => { chosen = wager; show(wager); };
     slider.addEventListener('input', () => { dragging = true; amount.textContent = num(snap(Number(slider.value))); });
-    // Some phones miss the end of a drag, so locking in also sends the number on the screen.
+    // Some phones miss the end of a drag, so locking in also takes the number on the screen.
     const settle = () => { if (dragging) { dragging = false; set(snap(Number(slider.value))); } };
     slider.addEventListener('change', () => { dragging = true; settle(); });
-    const el = h('div', { class: 'form' }, title, amount, h('p', {}, `On ${view.category}. You can go up to ${inPoints(view.max)}.`), slider,
-      h('div', { class: 'row' },
-        h('button', { onclick: () => set(0) }, 'Nothing'), h('button', { onclick: () => set(snap(view.max / 2)) }, 'Half'), h('button', { onclick: () => set(view.max) }, 'All in')),
-      lock);
+    const quick = [['Nothing', () => 0], ['Half', () => snap(view.max / 2)], ['All in', () => view.max]]
+      .map(([label, value]) => h('button', { onclick: () => set(value()) }, label));
+    const el = h('div', { class: 'form' }, title, amount, note, slider, h('div', { class: 'row' }, quick), lock);
     el.update = () => {
-      title.textContent = view.ready ? 'Locked in' : 'How much are you staking?';
-      lock.textContent = view.ready ? 'Change it' : 'Lock it in';
-      if (!dragging) show(view.wager);
+      const waiting = !view.ready && view.mine !== null;
+      const clash = !locked() && view.mismatch;
+      title.textContent = view.ready ? 'Locked in' : waiting ? 'Waiting for a teammate' : clash ? 'Not matching' : 'How much are you staking?';
+      title.classList.toggle('bad', Boolean(clash));
+      const alone = (team(view.me)?.phones ?? 0) < 2;
+      note.textContent = view.ready ? `Your team stakes ${inPoints(view.wager)}. The question comes next.`
+        : waiting ? `Another phone on your team has to lock in the same stake.${alone ? ' Yours is the only one, so tell the host your stake.' : ''}`
+          : clash ? `Your team entered ${view.mismatch.amounts.map(num).join(' and ')}. Agree on one, then lock it in again.`
+            : `You can go up to ${inPoints(view.max)}. Two of you must lock in the same stake. The question comes after.`;
+      if (view.ready) set(view.wager);
+      else if (waiting) set(view.mine);
+      else if (!dragging) show(chosen);
+      for (const control of [slider, ...quick]) control.disabled = locked();
+      lock.textContent = locked() ? 'Change it' : 'Lock it in';
+      if (clash && view.mismatch.id !== mismatchSeen) navigator.vibrate?.([260, 80, 260]);
+      mismatchSeen = view.mismatch?.id ?? null;
     };
     return el;
   },

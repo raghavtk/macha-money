@@ -142,7 +142,7 @@ const EFFECTS = {
   // Up to ten of these in a minute, so they stay small.
   rapidRight(at) { bell(at, 1.5, 0.22); },
   rapidWrong(at) { tone(at, 190, 0.12, { to: 120, type: 'triangle', gain: 0.35 }); },
-  rapidPass(at) { noise(at, 0.13, { from: 900, to: 2600, gain: 0.2 }); },
+  rapidMove(at) { noise(at, 0.13, { from: 900, to: 2600, gain: 0.2 }); },
   stakes(at) {
     horn(at, 0.16);
     horn(at + 0.22, 0.5);
@@ -164,5 +164,8 @@ const EFFECTS = {
 };
 EFFECTS.live = EFFECTS.rapidGo;
 EFFECTS.rapid = EFFECTS.stakes;
-EFFECTS.envelope = EFFECTS.open;
+EFFECTS.rapidTurn = EFFECTS.open;
+EFFECTS.rapidEnd = EFFECTS.stop;
+EFFECTS.rapidBoard = EFFECTS.board;
+EFFECTS.rapidAnswer = EFFECTS.reveal;
 EFFECTS.knockOut = EFFECTS.timeUp;

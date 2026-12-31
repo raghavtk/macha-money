@@ -92,6 +92,8 @@ function react(cue) {
     flashSign(1500, { rows: STRIP, enter: 'wipe', lines: [{ text: view.board.name, size: 'small' }] });
   } else if (cue.kind === 'timeUp' && view.rapid) {
     flashSign(1600, { rows: STRIP, enter: 'cut', lines: [{ text: 'TIME UP', size: 'small', colour: '#ff4a3d' }] });
+  } else if (cue.kind === 'rapidRight' && view.rapid?.reveal) {
+    confetti(who, 40);
   } else if (cue.kind === 'punchline') {
     flash = null;
     stage.classList.remove('shake');
@@ -199,18 +201,25 @@ function clock({ total, left, endsAt }) {
   };
 }
 
-function rapidMessage({ title, next, turn }) {
+function rapidMessage({ title, next, turn, reveal, total }) {
   const strip = (cells, extra) => ({ rows: STRIP, enter: 'wipe', lines: [{ size: 'small', cells }], ...extra });
+  if (reveal) {
+    const step = reveal.next;
+    if (!step) return strip([null, { text: 'SURVEY SAID' }, null]);
+    const who = team(step.team);
+    const middle = step.part === 'points' ? { text: 'SURVEY SAYS', colour: '#ffffff' } : { text: who.name, colour: hexOf(who) };
+    return strip([{ text: `Q${step.question + 1}` }, middle, null]);
+  }
   if (!turn) {
-    if (!next) return { rows: HALF, enter: 'wipe', lines: [{ text: title }, { text: 'END OF THE LINE', size: 'small', colour: '#ffffff' }] };
+    if (!next) return { rows: HALF, enter: 'wipe', lines: [{ text: title }, { text: 'SURVEY SAYS', size: 'small', colour: '#ffffff' }] };
     const who = team(next);
-    return { rows: HALF, enter: 'wipe', lines: [{ text: title }, { text: `${who.name}, PICK ONE`, size: 'small', colour: hexOf(who) }] };
+    return { rows: HALF, enter: 'wipe', lines: [{ text: title }, { text: `${who.name} IS UP`, size: 'small', colour: hexOf(who) }] };
   }
   const who = team(turn.team);
   if (turn.step === 'ready') return { rows: HALF, enter: 'wipe', lines: [{ text: who.name, colour: hexOf(who) }, { text: 'GET READY', size: 'small' }] };
-  if (turn.step === 'over') return strip([{ text: `${turn.right} RIGHT`, colour: hexOf(who) }, null, { text: signed(turn.points), colour: '#5be08a' }]);
+  if (turn.step === 'over') return { rows: HALF, enter: 'wipe', lines: [{ text: who.name, colour: hexOf(who) }, { text: turn.timer.left ? 'ALL DONE' : 'TIME UP', size: 'small' }] };
   const { cell, bar } = clock(turn.timer);
-  return strip([cell, { text: turn.timer.endsAt ? 'NON-STOP' : 'HOLD ON', colour: '#ffffff' }, { text: `${turn.right} RIGHT`, colour: hexOf(who) }], { enter: 'cut', bar });
+  return strip([cell, { text: turn.timer.endsAt ? 'NON-STOP' : 'HOLD ON', colour: '#ffffff' }, { text: `${turn.at + 1} OF ${total}`, colour: hexOf(who) }], { enter: 'cut', bar });
 }
 
 // The clock is drawn here from the end time the server set.
@@ -302,7 +311,7 @@ function drawTeams(cue) {
   const strip = $('#teams');
   const { clue, stakes, phase, rapid } = view;
   const race = clue ?? stakes;
-  const playing = rapid?.turn?.team;
+  const playing = rapid?.turn?.team ?? rapid?.reveal?.next?.team;
   strip.hidden = !view.ready;
   const up = phase === 'winner'
     ? view.standings.filter((s) => s.place === 1).map((s) => s.team)
@@ -479,10 +488,10 @@ const SCENES = {
   }),
 
   rapid: () => {
-    const { turn } = view.rapid;
-    const part = turn?.step ?? 'pick';
+    const { turn, reveal, played, total } = view.rapid;
+    const part = reveal ? 'reveal' : turn?.step ?? 'pick';
     return {
-      key: `rapid:${part}:${turn?.id}`,
+      key: `rapid:${part}:${turn?.id}:${reveal ? `${played.join()}:${total}` : ''}`,
       build(el) { RAPID[part].build(el, view.rapid); },
       update(el) { RAPID[part].update?.(el, view.rapid); },
     };
@@ -568,65 +577,76 @@ const LATE = {
 
 // ---------------------------------------------------------------- rapid fire
 
-const MARKS = { right: 'M4 13l5.500 5.500L20 7', wrong: 'M6 6l12 12M18 6L6 18', pass: 'M5 12h14' };
-const MARK_NAMES = { right: 'Right', wrong: 'Wrong', pass: 'Passed' };
-const mark = (kind) => h('svg', { viewBox: '0 0 24 24', class: `mark-${kind}`, role: 'img', 'aria-label': MARK_NAMES[kind] },
-  h('path', { svg: true, d: MARKS[kind], fill: 'none', stroke: 'currentColor', 'stroke-width': 3.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-
 const RAPID = {
   pick: {
-    build: (el, { envelopes }) => el.append(h('div', { class: 'envelopes', style: { '--n': envelopes.length } },
-      envelopes.map(({ letter, title }, i) => h('div', { class: 'envelope', style: { '--paper': paper(i) } }, h('div', { class: 'flap' }), h('div', { class: 'seal' }, letter), h('p', {}, title))))),
-    update(el, { envelopes }) {
-      el.querySelectorAll('.envelope').forEach((envelope, i) => {
-        const { title, team: id, right } = envelopes[i];
-        const who = id && team(id);
-        envelope.classList.toggle('used', Boolean(who));
-        if (who) envelope.style.setProperty('--c', colourOf(who));
-        $('p', envelope).replaceChildren(who ? who.name : title, who ? h('b', {}, `${right} right`) : '');
-      });
+    build: (el, { title, rule, total, seconds }) => el.append(h('div', { class: 'intro' },
+      h('h2', {}, title), rule && h('p', {}, rule), h('p', {}, h('b', {}, `${total} questions, ${seconds} seconds a team`)), h('p', { class: 'up' }))),
+    update(el, { next, played }) {
+      const who = next && team(next);
+      $('.up', el).textContent = who ? `${who.name} goes ${played.length ? 'next' : 'first'}.` : 'Every team has played. Now, what did the survey say?';
     },
   },
   ready: {
-    build: (el, { title, seconds, turn }) => el.append(h('div', { class: 'intro' },
-      h('h2', {}, turn.title || title), h('p', {}, h('b', {}, `${seconds} seconds, ${turn.total} questions`)), h('p', {}, 'Say pass to skip. Wrong answers cost nothing.'))),
+    build: (el, { seconds, total, turn }) => el.append(h('div', { class: 'intro' },
+      h('h2', {}, team(turn.team).name), h('p', {}, h('b', {}, `${seconds} seconds, ${total} questions`)), h('p', {}, 'Say pass to skip one. The host can come back to it.'))),
   },
   running: {
-    build(el, { turn }) {
+    build(el, { title, total, turn }) {
       el.classList.add('clue');
       el.append(h('div', { class: 'ticket express', style: { '--c': colourOf(team(turn.team)) } }, h('div', { class: 'sheet paper torn' },
-        h('header', {}, h('h2', {}, turn.title), h('div', { class: 'fare' })), h('div', { class: 'ask' }),
-        h('div', { class: 'coupons' }, Array.from({ length: turn.total }, (_, i) => h('div', { class: 'coupon' }, i + 1))))));
+        h('header', {}, h('h2', {}, title), h('div', { class: 'fare' })), h('div', { class: 'ask' }),
+        h('div', { class: 'coupons' }, Array.from({ length: total }, (_, i) => h('div', { class: 'coupon' }, i + 1))))));
     },
-    update(el, { turn }) {
-      const at = turn.marks.length;
+    update(el, { total, turn }) {
+      const { at } = turn;
+      el.querySelectorAll('.coupon').forEach((coupon, i) => { coupon.dataset.state = i === at ? 'now' : ''; });
       const ask = $('.ask', el);
-      el.querySelectorAll('.coupon').forEach((coupon, i) => {
-        const state = turn.marks[i] ?? (i === at ? 'now' : '');
-        if (coupon.dataset.state === state) return;
-        coupon.dataset.state = state;
-        coupon.replaceChildren(i < at ? mark(state) : String(i + 1));
-      });
       if (ask.dataset.now === `${at}:${turn.prompt}`) return;
       ask.dataset.now = `${at}:${turn.prompt}`;
       $('.sheet', el).style.setProperty('--paper', paper(at));
-      $('.fare', el).textContent = `${at + 1} of ${turn.total}`;
+      $('.fare', el).textContent = `${at + 1} of ${total}`;
       const question = box(150, turn.prompt);
       ask.replaceChildren(question);
       fit(question, 150);
     },
   },
   over: {
-    build: (el, { turn }) => el.append(h('ol', { class: 'tally', style: { '--rows': Math.ceil(turn.total / 2) } })),
-    update(el, { turn }) {
-      const key = JSON.stringify([turn.marks, turn.heard]);
-      const list = $('.tally', el);
-      if (list.dataset.now === key) return;
-      list.classList.toggle('settled', Boolean(list.dataset.now));
-      list.dataset.now = key;
-      list.replaceChildren(...turn.heard.map(({ prompt, answer }, i) => h('li', { class: 'heard paper', data: { mark: turn.marks[i] ?? '' }, style: { '--n': i, '--c': colourOf(team(turn.team)) } },
-        h('div', { class: 'tick' }, turn.marks[i] ? mark(turn.marks[i]) : ''), h('div', {}, h('p', {}, prompt), h('strong', {}, answer)))));
-      list.querySelectorAll('strong, p').forEach((text) => shrink(text, 18));
+    build: (el, { turn }) => el.append(h('div', { class: 'intro' },
+      h('h2', {}, team(turn.team).name), h('p', {}, h('b', {}, 'That is your turn.')), h('p', {}, 'Your answers stay secret until the survey speaks.'))),
+  },
+  // Like a survey show's board: a row for each question, and for each team what it said and what that scored.
+  reveal: {
+    build(el, { reveal, played }) {
+      el.append(h('div', { class: 'survey', style: { '--teams': played.length, '--rows': reveal.rows.length } },
+        h('div'),
+        played.map((id) => h('div', { class: 'head', style: { '--c': colourOf(team(id)) } }, h('span', {}, team(id).name))),
+        reveal.rows.map((row, q) => [
+          h('div', { class: 'prompt' }, h('b', {}, q + 1), h('span', {}, row.prompt)),
+          played.map((id, k) => h('div', { class: 'cell', data: { q, k }, style: { '--c': colourOf(team(id)) } }, h('span', { class: 'said' }), h('b', { class: 'pts' }))),
+        ]),
+        h('div', { class: 'total' }, 'Total'),
+        played.map((id) => h('div', { class: 'sum', style: { '--c': colourOf(team(id)) } }))));
+      el.querySelectorAll('.prompt span').forEach((prompt) => fit(prompt, 40, 18));
+      el.querySelectorAll('.head span').forEach((name) => shrink(name, 20));
+    },
+    update(el, { reveal, played }) {
+      reveal.rows.forEach((row, q) => row.cells.forEach((cell, k) => {
+        const slot = $(`.cell[data-q='${q}'][data-k='${k}']`, el);
+        const state = JSON.stringify(cell);
+        if (slot.dataset.state === state) return;
+        slot.dataset.state = state;
+        slot.classList.toggle('open', 'said' in cell);
+        slot.classList.toggle('scored', 'points' in cell);
+        slot.classList.toggle('zero', cell.points === 0);
+        const said = $('.said', slot);
+        said.textContent = 'said' in cell ? cell.said || '—' : '';
+        $('.pts', slot).textContent = 'points' in cell ? num(cell.points) : '';
+        if ('said' in cell) shrink(said, 20);
+      }));
+      el.querySelectorAll('.sum').forEach((sum, k) => { sum.textContent = num(reveal.totals[k]); });
+      el.querySelectorAll('.cell.next').forEach((slot) => slot.classList.remove('next'));
+      const { next } = reveal;
+      if (next) $(`.cell[data-q='${next.question}'][data-k='${played.indexOf(next.team)}']`, el).classList.add('next');
     },
   },
 };
@@ -636,13 +656,15 @@ const RAPID = {
 const STAKES = {
   pick: {
     build: (el, stakes) => el.append(h('div', { class: 'intro' }, h('h2', {}, stakes.name),
-      h('p', {}, 'You see the category and stake your points in secret. Then one question goes up, and the first team in plays for its stake.'),
+      h('p', {}, 'Stake your points in secret, before you know anything about the question. Then it goes up, and the first team in plays for its stake.'),
       stakes.knockOut && h('p', {}, h('b', {}, 'Afterwards, the lowest score gets off the bus.')))),
   },
+  // The teams stake blind, so this says nothing about the question.
   wager: {
-    build: (el, stakes) => el.append(h('div', { class: 'intro' }, h('p', {}, h('b', {}, `${stakes.name}. The category is`)),
-      h('div', { class: 'category paper torn' }, h('h2', {}, stakes.category)),
-      h('p', {}, `The first team in answers for its stake. Right wins it, wrong loses it.${stakes.knockOut ? ' Last place gets off the bus.' : ''}`))),
+    build: (el, stakes) => el.append(h('div', { class: 'intro' }, h('p', {}, h('b', {}, stakes.name)),
+      h('div', { class: 'category paper torn' }, h('h2', {}, 'Lock in your stakes')),
+      h('p', {}, view.buzzers ? 'Two phones on each team must lock in the same stake.' : 'Tell the host your stake.'),
+      h('p', {}, `Then the question goes up. Right wins your stake, wrong loses it.${stakes.knockOut ? ' Last place gets off the bus.' : ''}`))),
     update(el) {
       shrink($('.category h2', el), 40);
     },
@@ -651,7 +673,7 @@ const STAKES = {
     build(el, stakes) {
       el.classList.add('clue');
       const ticket = h('div', { class: 'ticket', style: { '--paper': 'var(--paper-3)' } }, h('div', { class: 'sheet paper torn' },
-        h('header', {}, h('h2', {}, stakes.category), h('p', {}, 'First team in answers for its stake.')), h('div', { class: 'ask' }, box(170, stakes.prompt))));
+        h('header', {}, h('h2', {}, stakes.name), h('p', {}, 'First team in answers for its stake.')), h('div', { class: 'ask' }, box(170, stakes.prompt))));
       el.append(ticket);
       fit($('.fitbox', ticket), 170);
     },

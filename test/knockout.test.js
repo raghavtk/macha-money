@@ -19,15 +19,14 @@ async function toTheCut(t, start = { 1: 900, 2: 100, 3: 500 }, options = {}) {
   return game;
 }
 
-async function playRapid(host, envelopes) {
+async function playRapid(host, turns) {
   await host.act('round', { to: 'rapid' });
   const played = [];
-  for (const set of envelopes) {
+  for (let i = 0; i < turns; i += 1) {
     played.push(host.view.rapid.next);
-    await host.act('rapidOpen', { set });
+    await host.act('rapidOpen');
     await host.act('rapidGo');
-    const { id } = host.view.rapid.turn;
-    for (const question of [0, 1, 2]) await host.act('rapidMark', { turn: id, question, mark: 'pass' });
+    await host.act('rapidEnd');
     await host.act('rapidClose');
   }
   return played;
@@ -58,6 +57,20 @@ test('after the first stakes round the last team goes out, and the others play o
   assert.equal(host.view.clue.nobodyLeft, true, 'two wrong answers are all there can be');
 });
 
+test('two boards, then one stakes round that knocks out last place, leaves two teams for rapid fire', async (t) => {
+  const content = knockOutQuiz();
+  const [one, cut, two, , rapid] = content['show.json'].rounds;
+  content['show.json'].rounds = [one, two, cut, rapid];
+  const { host } = await startedGame(t, { content });
+  for (const [team, points] of Object.entries({ 1: 900, 2: 100, 3: 500 })) await host.act('score', { team, points });
+  await host.act('round', { to: 'two' });
+  await playStakes(host, 'cut', 'capitals');
+  assert.deepEqual(host.view.stakes.goingOut, ['2']);
+  await host.act('knockOut', { team: '2' });
+  assert.deepEqual(await playRapid(host, 2), ['3', '1']);
+  assert.equal(host.view.rapid.next, null, 'the team that went out does not get a turn');
+});
+
 test('with three teams, two play the second stakes and the rapid fire finale, and whoever went out finishes last', async (t) => {
   const { host, tv, phones } = await toTheCut(t);
   await host.act('knockOut', { team: '2' });
@@ -78,8 +91,12 @@ test('with three teams, two play the second stakes and the rapid fire finale, an
   await host.act('reveal');
   assert.deepEqual(host.view.stakes.goingOut, [], 'the finale needs two teams');
 
-  assert.deepEqual(await playRapid(host, ['x', 'y']), ['3', '1'], 'the lowest score goes first');
+  assert.deepEqual(await playRapid(host, 2), ['3', '1'], 'the lowest score goes first');
   assert.equal(host.view.rapid.next, null);
+  assert.deepEqual(host.view.rapid.questions[0].said.map(({ team }) => team), ['3', '1'], 'the team that went out has no answers to type in');
+  await host.act('rapidReveal');
+  await tv.until((view) => view.rapid.reveal);
+  assert.deepEqual(tv.view.rapid.played, ['3', '1'], 'only the two finalists are on the reveal board');
   assert.equal(host.view.rounds.next, null, 'rapid fire is the last round');
   await host.act('finish');
   await tv.until((view) => view.phase === 'winner');
@@ -97,7 +114,7 @@ test('with four teams, one goes out after each board, so two are left for the fi
   await tv.until((view) => view.stakes.knockOut);
   assert.deepEqual(host.view.stakes.goingOut, ['3']);
   await host.act('knockOut', { team: '3' });
-  assert.deepEqual(await playRapid(host, ['x', 'y']), ['2', '1']);
+  assert.deepEqual(await playRapid(host, 2), ['2', '1']);
   assert.equal(host.view.rapid.next, null);
   await host.act('finish');
   await tv.until((view) => view.phase === 'winner');

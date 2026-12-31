@@ -101,15 +101,19 @@ function draw() {
   }, h('small', {}, t.name), h('b', {}, t.out ? 'Out' : num(t.score)))));
 
   const screen = view.ready ? SCREENS[view.phase]() : SCREENS.broken();
-  const { turn } = view.rapid ?? {};
-  const place = `${view.phase}:${view.clue?.id ?? view.stakes?.step ?? (turn ? turn.id + turn.step : view.board?.id)}`;
+  const { turn, shown } = view.rapid ?? {};
+  const revealing = shown !== undefined && shown !== null;
+  const place = `${view.phase}:${view.clue?.id ?? view.stakes?.step ?? (turn ? turn.id + turn.step : revealing ? 'reveal' : view.board?.id)}`;
   part('main', { kind: place, ...screen.data }, screen.main);
   if (drawn.place !== place) $('#main').scrollTop = 0;
   drawn.place = place;
+  // In the reveal, what goes on the TV next stays in sight.
+  if (revealing && drawn.shown !== shown) $('#main .said.next')?.scrollIntoView({ block: 'nearest' });
+  drawn.shown = shown;
 
   if (part('dock', { kind: 'dock', ...screen.dockData }, screen.dock)) {
     // In rapid fire the buttons look the same for every question, but a new question makes them new.
-    const shape = [turn?.marks.length, ...[...$('#dock').querySelectorAll('button')].map((b) => b.textContent)].join('|');
+    const shape = [turn?.at, shown, ...[...$('#dock').querySelectorAll('button')].map((b) => b.textContent)].join('|');
     if (shape !== dockKey) dockChanged = performance.now();
     dockKey = shape;
   }
@@ -379,70 +383,122 @@ function raceDock(race, worth, extras, heard) {
 
 // ---------------------------------------------------------------- rapid fire
 
-const TICKS = { right: 'Right', wrong: 'Wrong', pass: 'Passed' };
-const tick = (mark) => h('span', { class: `tick ${mark === 'right' ? 'yes' : ''}` }, TICKS[mark]);
+const surveyOf = (survey) => h('p', { class: 'survey' }, survey.map(({ answer, points }) => h('span', {}, answer, h('b', {}, num(points)))));
+const suggestions = (i, survey) => h('datalist', { id: `survey-${i}` }, survey.map(({ answer }) => h('option', { value: answer })));
+
+/** Where the host types what a team said. The box suggests the survey's answers as you type. */
+function answerBox(i, said, next) {
+  const t = team(said.team);
+  const save = (text) => act('rapidAnswer', { team: said.team, question: i, text });
+  const input = typed(said.text, `${t.name}, question ${i + 1}`, 'What they said', save, { list: `survey-${i}`, disabled: said.shown });
+  // Picking a suggestion finishes the answer.
+  input.addEventListener('input', (event) => event.inputType === 'insertReplacementText' && input.blur());
+  let status = h('span', {}, 'No answer');
+  if (said.text) status = said.match ? h('span', { class: 'good' }, inPoints(said.points)) : h('span', {}, 'Not on the survey, 0');
+  return h('div', { class: `said ${next ? 'next' : ''}`, style: teamStyle(t) },
+    h('div', { class: 'line' }, t.name, said.shown ? h('span', {}, 'On the TV, ', status) : status),
+    input,
+    said.repeats.length > 0 && h('p', { class: 'repeat' }, `Same as ${said.repeats.map((id) => team(id).name).join(' and ')}`));
+}
+
+/** Every question, with what each team that has played said to it. */
+function answerSheet(rapid) {
+  if (!rapid.questions[0]?.said.length) return null;
+  const { upNext } = rapid;
+  return [
+    rapid.shown === null && h('p', { class: 'note' }, 'Type what each team said. The box suggests the survey answers. Anything else scores 0.'),
+    rapid.questions.map((question, i) => h('section', { class: 'survey-q' },
+      h('h3', {}, `${i + 1}. ${question.prompt}`), surveyOf(question.survey), suggestions(i, question.survey),
+      question.said.map((said) => answerBox(i, said, upNext?.question === i && upNext.team === said.team)))),
+  ];
+}
 
 function rapidNotes(rapid) {
   const { turn } = rapid;
+  if (rapid.shown !== null) return h('div', { class: 'entries' }, h('h1', {}, `${rapid.title}: the reveal`), answerSheet(rapid));
   if (!turn) {
     return [whereAmI(rapid.title), h('div', { class: 'entries' },
       rapid.rule && h('p', { class: 'note' }, rapid.rule),
-      view.teams.filter((t) => !t.out || rapid.done.some((r) => r.team === t.id)).map((t) => {
-        const result = rapid.done.find((r) => r.team === t.id);
-        const next = rapid.next === t.id;
+      view.teams.filter((t) => !t.out).map((t) => {
+        const played = rapid.done.includes(t.id);
         return h('div', { class: 'entry', style: teamStyle(t) }, h('div', { class: 'line' }, t.name,
-          result ? h('span', {}, `${result.right} right, ${signed(result.points)}`)
-            : next ? h('span', { class: 'good' }, 'Picks now')
+          played ? h('span', {}, 'Has played')
+            : rapid.next === t.id ? h('span', { class: 'good' }, 'Goes next')
               : h('button', { onclick: () => act('rapidTeam', { team: t.id }) }, 'Go next instead')));
-      }))];
+      }),
+      answerSheet(rapid))];
   }
 
   const who = team(turn.team);
-  if (turn.step === 'over') {
-    const toggle = (question) => act('rapidMark', { turn: turn.id, question, mark: turn.marks[question] === 'right' ? 'wrong' : 'right' });
-    return h('div', { class: 'entries' }, h('h1', {}, `${turn.right} right, ${signed(turn.right * turn.points)}`),
-      h('p', { class: 'note' }, 'Tap a question to change its mark. The points follow.'),
-      turn.questions.slice(0, turn.asked).map((q, i) => h('button', { class: 'marked', 'aria-pressed': String(turn.marks[i] === 'right'), onclick: () => toggle(i) },
-        h('span', {}, q.prompt, h('strong', {}, q.answer)),
-        turn.marks[i] === undefined ? h('span', { class: 'tick bell' }, 'Bell rang. Right?') : tick(turn.marks[i]))));
-  }
+  if (turn.step === 'over') return h('div', { class: 'entries' }, h('h1', {}, `${who.name} is done`), answerSheet(rapid));
 
-  const at = turn.marks.length;
-  const [now, next] = turn.questions.slice(at);
+  const { at } = turn;
+  const question = rapid.questions[at];
   const ready = turn.step === 'ready';
+  const mine = question.said.find((said) => said.team === turn.team);
+  const earlier = question.said.filter((said) => said.team !== turn.team && said.text);
   return h('div', { class: 'clue' },
-    h('div', { class: 'head' }, h('span', {}, `${who.name}, question ${at + 1} of ${turn.questions.length}`), h('span', { class: 'clock', data: { clock: '' } }, clockText())),
+    h('div', { class: 'head' }, h('span', {}, `${who.name}, question ${at + 1} of ${rapid.questions.length}`), h('span', { class: 'clock', data: { clock: '' } }, clockText())),
     ready && h('p', { class: 'note' }, 'This is the first question. The TV shows it when you start the clock.'),
-    h('p', { class: 'ask quick' }, now.prompt),
-    h('div', { class: 'answer pinned' }, h('span', {}, 'Answer'), h('strong', {}, now.answer)),
-    now.hostNote && h('p', { class: 'note' }, now.hostNote),
-    !ready && next && h('p', { class: 'upnext' }, 'Next: ', next.prompt));
+    h('p', { class: 'ask quick' }, question.prompt),
+    // So the host can tell a team that it is repeating an answer.
+    earlier.map((said) => h('div', { class: 'earlier', style: teamStyle(team(said.team)) }, `${team(said.team).name} said `, h('b', {}, said.text))),
+    surveyOf(question.survey),
+    question.note && h('p', { class: 'note' }, question.note),
+    mine && [suggestions(at, question.survey), answerBox(at, mine)],
+    h('div', { class: 'jumps' }, rapid.questions.map((q, i) => h('button', {
+      'aria-pressed': String(i === at),
+      'aria-label': `Question ${i + 1}`,
+      class: q.said.find((said) => said.team === turn.team)?.text ? 'has' : '',
+      disabled: ready || i === at,
+      onclick: () => act('rapidMove', { turn: turn.id, to: i }),
+    }, String(i + 1)))));
 }
 
 function rapidDock(rapid) {
   const { turn } = rapid;
+  if (rapid.shown !== null) {
+    const step = rapid.upNext;
+    if (!step) return [say('Everything is on the TV.', 'var(--go)'), onward(main, true)];
+    const who = team(step.team);
+    const said = rapid.questions[step.question].said.find((each) => each.team === step.team);
+    const reveal = () => act('rapidReveal');
+    if (step.part === 'answer') return [say(`Question ${step.question + 1}: ${who.name} said “${said.text || 'nothing'}”`, colourOf(who)), main('Show the answer', reveal)];
+    return [say(`Survey says: ${inPoints(said.points)} for ${who.name}`, colourOf(who)), main('Show the points', reveal, { cls: said.points ? 'right' : 'wrong', small: signed(said.points) })];
+  }
+
   if (!turn) {
-    if (!rapid.next) return [say('Every team has played.', 'var(--go)'), onward(main, true)];
-    const who = team(rapid.next);
-    return [say(`Which envelope does ${who.name} want?`, colourOf(who)),
-      row(rapid.sets.map((set, i) => {
-        const key = 'abcdefghij'[i];
-        return h('button', { class: 'team envelope', style: { '--c': paper(i) }, data: { key }, disabled: Boolean(set.used), onclick: guarded(() => act('rapidOpen', { set: set.id })) }, h('span', {}, set.title), h('kbd', {}, key.toUpperCase()));
-      })),
-      onward(minor, false)];
+    if (rapid.next) {
+      const who = team(rapid.next);
+      return [say(`${who.name} goes next.`, colourOf(who)), main(`Start ${who.name}'s turn`, () => act('rapidOpen')), onward(minor, false)];
+    }
+    if (!rapid.done.length) return [say('Nobody is left to play.'), onward(main, true)];
+    const { blank } = rapid;
+    return [
+      say(blank ? `Every team has played. ${blank} ${blank === 1 ? 'answer is' : 'answers are'} still empty, and score 0.` : 'Every answer is in.', blank ? undefined : 'var(--go)'),
+      main('Start the reveal', () => act('rapidReveal')),
+      onward(minor, false),
+    ];
   }
 
   const who = team(turn.team);
   if (turn.step === 'ready') return [say(`${who.name}, ${rapid.seconds} seconds.`, colourOf(who)), main('Start the clock', () => act('rapidGo'))];
-  if (turn.step === 'over') return [say(`${who.name} is done.`, colourOf(who)), main('Back to the envelopes', () => act('rapidClose'))];
-  const mark = (as) => () => act('rapidMark', { turn: turn.id, question: turn.marks.length, mark: as });
+  if (turn.step === 'over') return [say(`${who.name} is done. Type in what they said, now or later.`, colourOf(who)), main('Close the turn', () => act('rapidClose'))];
+
+  const count = rapid.questions.length;
+  const to = (by) => (turn.at + by + count) % count;
+  const move = (by) => () => act('rapidMove', { turn: turn.id, to: to(by) });
+  const end = minor('They have answered everything. End the turn', () => act('rapidEnd'));
+  if (!turn.live) {
+    return [say('The clock is stopped.', 'var(--stop)'), main('Carry on', () => act('rapidGo')),
+      count > 1 && row(minor(`Back to ${to(-1) + 1}`, move(-1)), minor(`On to ${to(1) + 1}`, move(1))), end];
+  }
   return [
-    row(
-      main('Wrong', mark('wrong'), { key: 'w', cls: 'wrong', small: num(0) }),
-      main('Pass', mark('pass'), { key: 'p', cls: 'pass', small: num(0) }),
-      main('Right', mark('right'), { key: 'r', cls: 'right', small: signed(turn.points) }),
+    count > 1 && row(
+      main('Back', move(-1), { key: 'b', cls: 'pass', small: `Question ${to(-1) + 1}` }),
+      main('Next', move(1), { cls: 'right', small: `Question ${to(1) + 1}` }),
     ),
-    turn.live ? minor('Stop the clock', () => act('rapidStop')) : main('Carry on', () => act('rapidGo')),
+    row(minor('Stop the clock', () => act('rapidStop')), end),
   ];
 }
 
@@ -472,7 +528,7 @@ function typed(value, label, placeholder, save, extra = {}) {
 function stakesNotes(stakes) {
   if (stakes.step === 'pick') {
     return h('div', { class: 'entries' }, h('h1', {}, stakes.name),
-      h('p', { class: 'note' }, 'Pick the question. The teams only see its category until their stakes are in.'),
+      h('p', { class: 'note' }, 'Pick the question. The teams see nothing of it until their stakes are in.'),
       stakes.choices.map((choice) => h('div', { class: `entry choice ${choice.used ? 'used' : ''}` }, h('div', { class: 'line' }, choice.category, choice.used && h('span', {}, 'Used')), h('p', {}, choice.prompt), choice.answer && h('p', {}, 'Answer: ', h('b', {}, choice.answer)), choice.note && h('p', { class: 'note' }, choice.note))));
   }
 
@@ -482,13 +538,16 @@ function stakesNotes(stakes) {
 
   if (stakes.step === 'wager') {
     return h('div', { class: 'entries' }, h('h1', {}, stakes.category),
-      h('p', { class: 'note' }, view.buzzers ? 'Phones can enter their own stake. For a team without one, type it here.' : 'Type in what each team stakes.'),
+      h('p', { class: 'note' }, view.buzzers ? 'A team locks in when two of its phones enter the same stake. For a team without two phones, type it here.' : 'Type in what each team stakes.'),
       stakes.entries.map((entry) => {
         const { name } = team(entry.team);
         const set = (amount) => act('wager', { team: entry.team, amount });
         const add = (by) => act('wager', { team: entry.team, by });
         const input = typed(entry.wager === null ? '' : String(entry.wager), `Stake for ${name}`, 'No stake', (text) => text.trim() && set(Number(text.replace(/[^\d]/g, ''))), { inputmode: 'numeric' });
-        return entryCard(entry, `Up to ${inPoints(entry.max)}`,
+        let state = `Up to ${inPoints(entry.max)}`;
+        if (entry.entered.length) state = `One phone says ${num(entry.entered[0])}. Waiting for a second`;
+        else if (entry.mismatch) state = `Not matching: ${entry.mismatch.map(num).join(' and ')}`;
+        return entryCard(entry, state,
           h('div', { class: 'tools' }, h('button', { onclick: () => add(-100), 'aria-label': `${name}, 100 less` }, '−100'), input,
             h('button', { onclick: () => add(100), 'aria-label': `${name}, 100 more` }, '+100'), h('button', { onclick: () => set(entry.max) }, 'All in')));
       }));
@@ -518,7 +577,7 @@ function stakesDock(stakes) {
   const go = (label) => main(label, () => act('stakesNext'));
   if (stakes.step === 'pick') {
     const left = stakes.choices.filter(({ used }) => !used);
-    return [say(left.length ? 'Which category?' : 'Every question has been used.'), left.map(({ id, category }, i) => (i ? minor : main)(category, () => act('stakesPick', { question: id }))), onward(minor, false)];
+    return [say(left.length ? 'Which question?' : 'Every question has been used.'), left.map(({ id, category }, i) => (i ? minor : main)(category, () => act('stakesPick', { question: id }))), onward(minor, false)];
   }
   const swap = stakes.canSwap && minor('Use a different question', () => act('stakesSwap'));
   if (stakes.step === 'wager') {

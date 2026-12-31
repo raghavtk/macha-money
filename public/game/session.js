@@ -4,6 +4,7 @@
 
 import { Refusal, paused, playerOf, raceOf, running, teamOf, timerOf, withRace, withTimer } from './basics.js';
 import { COLOURS, MAX_NAME, apply, createGame, defaultTeams } from './game.js';
+import { upToDate } from './rapid.js';
 import { maxWager } from './stakes.js';
 import { fromLetters } from './views.js';
 
@@ -11,7 +12,13 @@ const HISTORY_LIMIT = 80;
 // Stakes and orders belong to one question, so these start with none.
 const CLEARS_DRAFTS = ['round', 'stakesPick', 'stakesSwap', 'newGame'];
 const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(36).padStart(2, '0')).join('');
-const freshDrafts = () => ({ wagers: {}, orders: {}, ready: {} });
+// `entries` holds what each phone on a team has locked in, by phone. Two that
+// agree lock the team in; two that do not are a `mismatch`, and everyone enters again.
+const freshDrafts = () => ({ wagers: {}, orders: {}, ready: {}, entries: {}, mismatch: {} });
+const withDefaults = (drafts) => ({ ...freshDrafts(), ...drafts });
+// Undo and a new question both start the locking in again.
+const unlocked = (drafts) => ({ ...drafts, ready: {}, entries: {}, mismatch: {} });
+const STAKES_TO_MATCH = 2;
 
 export class Session {
   /** `store` has load() and save(). `hasPhones` is false on the hosted site, where nothing can carry a buzz. */
@@ -35,9 +42,10 @@ export class Session {
     this.counter = saved?.counter ?? 0;
     this.rev = saved?.rev ?? 0;
     this.cue = saved?.cue ?? null;
-    this.game = saved?.game ?? createGame();
-    this.history = saved?.history ?? [];
-    this.drafts = saved?.drafts ?? freshDrafts();
+    const current = (game) => ({ ...game, rapid: upToDate(game.rapid) });
+    this.game = saved?.game ? current(saved.game) : createGame();
+    this.history = (saved?.history ?? []).map((entry) => ({ ...entry, game: current(entry.game) }));
+    this.drafts = withDefaults(saved?.drafts);
 
     // A clue's timer picks up where it was when the laptop stopped. A rapid fire
     // clock waits for the host, because the team cannot play until the screens are back.
@@ -75,12 +83,13 @@ export class Session {
       case 'teamCount': this.setTeamCount(message.count); break;
       case 'team': this.editTeam(message); break;
       // What the host enters for a team is final, so it counts as locked in.
-      case 'wager': this.setWager(message.team, message); this.setReady(message.team, true); break;
+      case 'wager': this.setWager(message.team, message); this.lockIn(message.team, this.drafts.wagers[message.team]); break;
       case 'order': this.setOrder(message.team, message); break;
       case 'ready': this.setReady(message.team, message.on); break;
       // These say exactly what they change, so they are safe on a slightly old screen.
       case 'score':
-      case 'rapidMark': return this.act(message);
+      case 'rapidAnswer':
+      case 'rapidMove': return this.act(message);
       default:
         // Everything else acts on what the host was looking at. If a buzz landed
         // a moment before the tap, the tap was meant for a screen that is gone.
@@ -114,7 +123,7 @@ export class Session {
       if (this.history.length > HISTORY_LIMIT) this.history.shift();
     }
     if (CLEARS_DRAFTS.includes(action.type)) this.drafts = freshDrafts();
-    if (action.type === 'stakesNext') this.drafts = { ...this.drafts, ready: {} };
+    if (action.type === 'stakesNext') this.drafts = unlocked(this.drafts);
     this.game = game;
     this.rev += 1;
     this.cue = { ...cue, id: env.nextId() };
@@ -140,8 +149,8 @@ export class Session {
     const runOn = entry.ran && (Boolean(entry.game.clue) || Boolean(timerOf(this.game)?.endsAt));
     this.game = { ...entry.game, teams };
     if (runOn) this.game = withTimer(this.game, (timer) => running(timer, now));
-    if (cleared) this.drafts = cleared.drafts;
-    if (this.game.phase === 'stakes') this.drafts = { ...this.drafts, ready: {} };
+    if (cleared) this.drafts = withDefaults(cleared.drafts);
+    if (this.game.phase === 'stakes') this.drafts = unlocked(this.drafts);
 
     // A new round number makes phones that still show the old screen harmless.
     if (raceOf(this.game)) this.game = withRace(this.game, { round: (this.counter += 1) });
@@ -182,13 +191,19 @@ export class Session {
     switch (message.type) {
       case 'join':
         client.team = this.game.teams.some((team) => team.id === message.team) ? message.team : null;
+        // A phone that moves to another team takes its stake with it.
+        if (this.dropEntry(client.id)) return this.changed();
         return this.onChange();
       case 'buzz':
         if (!client.team) throw new Refusal('Pick a team first.');
         if (typeof message.round !== 'number') throw new Refusal('The buzzers are closed.');
         return this.act({ type: 'buzz', team: client.team, client: client.id, round: message.round });
-      case 'wager': this.setWager(client.team, message); break;
-      case 'ready': this.setReady(client.team, message.on); break;
+      case 'stake': this.enterStake(client, message.amount); break;
+      // A phone only ever unlocks. Locking in takes a stake, and a teammate who agrees.
+      case 'ready':
+        if (message.on) throw new Refusal('Enter a stake to lock it in.');
+        this.changeStake(client);
+        break;
       default: throw new Refusal('Unknown request.');
     }
     return this.changed();
@@ -203,9 +218,69 @@ export class Session {
   setWager(team, { amount, by }) {
     this.canStake(team);
     if (by !== undefined) amount = (this.drafts.wagers[team] ?? 0) + by;
+    this.drafts = { ...this.drafts, wagers: { ...this.drafts.wagers, [team]: this.clampStake(team, amount) }, ready: { ...this.drafts.ready, [team]: false } };
+  }
+
+  clampStake(team, amount) {
     if (!Number.isFinite(amount)) throw new Refusal('A stake should be a number.');
-    const wager = Math.min(Math.max(0, Math.round(amount)), maxWager(this.game, this.content, team));
-    this.drafts = { ...this.drafts, wagers: { ...this.drafts.wagers, [team]: wager }, ready: { ...this.drafts.ready, [team]: false } };
+    return Math.min(Math.max(0, Math.round(amount)), maxWager(this.game, this.content, team));
+  }
+
+  /**
+   * One phone locks in its own stake. Once two phones on the team have, they
+   * must agree: then the team is locked in, and if not, both enter it again.
+   */
+  enterStake(client, amount) {
+    const { team } = client;
+    if (!team) throw new Refusal('Pick a team first.');
+    this.canStake(team);
+    if (this.drafts.ready[team]) throw new Refusal('Your team is locked in. Press Change it first.');
+    const entries = { ...this.drafts.entries[team], [client.id]: this.clampStake(team, amount) };
+    const amounts = Object.values(entries);
+    if (amounts.length < STAKES_TO_MATCH) {
+      this.drafts = { ...this.drafts, entries: { ...this.drafts.entries, [team]: entries } };
+    } else if (amounts.every((each) => each === amounts[0])) {
+      this.lockIn(team, amounts[0], entries);
+    } else {
+      const mismatch = { amounts: [...new Set(amounts)], id: (this.counter += 1) };
+      this.drafts = { ...this.drafts, entries: { ...this.drafts.entries, [team]: {} }, mismatch: { ...this.drafts.mismatch, [team]: mismatch } };
+    }
+  }
+
+  /** A phone takes its stake back. If the team was locked in, every phone on it enters again. */
+  changeStake(client) {
+    const { team } = client;
+    this.canStake(team);
+    if (this.drafts.ready[team]) return this.reopen(team);
+    const { [client.id]: _, ...rest } = this.drafts.entries[team] ?? {};
+    this.drafts = { ...this.drafts, entries: { ...this.drafts.entries, [team]: rest } };
+    return undefined;
+  }
+
+  lockIn(team, wager, entries = {}) {
+    const { [team]: _, ...mismatch } = this.drafts.mismatch;
+    this.drafts = {
+      ...this.drafts,
+      wagers: { ...this.drafts.wagers, [team]: wager },
+      ready: { ...this.drafts.ready, [team]: true },
+      entries: { ...this.drafts.entries, [team]: entries },
+      mismatch,
+    };
+  }
+
+  reopen(team) {
+    const { [team]: _, ...wagers } = this.drafts.wagers;
+    this.drafts = { ...this.drafts, wagers, ready: { ...this.drafts.ready, [team]: false }, entries: { ...this.drafts.entries, [team]: {} } };
+  }
+
+  /** Forgets a phone's stake, wherever it was. Says whether there was one. */
+  dropEntry(phone) {
+    const teams = Object.keys(this.drafts.entries).filter((team) => !this.drafts.ready[team] && phone in this.drafts.entries[team]);
+    for (const team of teams) {
+      const { [phone]: _, ...rest } = this.drafts.entries[team];
+      this.drafts = { ...this.drafts, entries: { ...this.drafts.entries, [team]: rest } };
+    }
+    return teams.length > 0;
   }
 
   /** What the team that buzzed says out loud, tapped in by the host. */
@@ -226,7 +301,8 @@ export class Session {
 
   setReady(team, on) {
     this.canStake(team);
-    this.drafts = { ...this.drafts, ready: { ...this.drafts.ready, [team]: Boolean(on) } };
+    if (on) this.lockIn(team, this.drafts.wagers[team] ?? 0);
+    else this.reopen(team);
   }
 
   canStake(team) {

@@ -110,15 +110,59 @@ test('things to put in order: the host taps in what the team says, and the TV sh
   assert.equal(host.view.stakes.done, true);
 });
 
-test('no tap is lost when a team sets its stake faster than its screens update', async (t) => {
-  const { world, host, phones } = await startedGame(t);
+test('no tap is lost when the host sets a stake faster than the screen updates', async (t) => {
+  const { host } = await startedGame(t);
   await host.act('score', { team: '1', points: 1000 });
   await host.act('round', { to: 'last' });
   for (let i = 0; i < 3; i += 1) host.send({ type: 'wager', team: '1', by: 100 });
   await host.until((view) => view.stakes.entries[0].wager === 300);
-  const mate = await world.connect('phone', { team: '1' });
-  mate.send({ type: 'wager', amount: 5000 });
-  await phones[1].until((view) => view.wager === 1000, 'a team cannot stake more than it has');
+});
+
+test('two phones on a team must lock in the same stake, or both enter it again', async (t) => {
+  const { world, host, tv, phones } = await startedGame(t);
+  await host.act('score', { team: '1', points: 1000 });
+  await host.act('round', { to: 'last' });
+  const [first, second] = [phones[1], await world.connect('phone', { team: '1' })];
+  await second.until((view) => view.state === 'wager');
+
+  first.send({ type: 'stake', amount: 500 });
+  await first.until((view) => view.mine === 500);
+  assert.equal(first.view.ready, false, 'one phone is not enough');
+  assert.equal(second.view.mine, null, 'a teammate does not see the other entry');
+  await host.until((view) => view.stakes.entries[0].entered.length === 1);
+  assert.equal(host.view.stakes.entries[0].wager, null);
+
+  second.send({ type: 'stake', amount: 300 });
+  await second.until((view) => view.mismatch);
+  assert.deepEqual(second.view.mismatch.amounts, [500, 300]);
+  await first.until((view) => view.mismatch && view.mine === null && !view.ready, 'both enter it again');
+  assert.deepEqual(tv.view.stakes.ready, []);
+  assert.equal(phones[2].view.mismatch, null, 'the other teams are not told');
+
+  first.send({ type: 'stake', amount: 5000 });
+  second.send({ type: 'stake', amount: 1000 });
+  await first.until((view) => view.ready && view.wager === 1000, 'a stake above the most a team can stake counts as the most');
+  await tv.until((view) => view.stakes.ready.includes('1'));
+  assert.equal(first.view.mismatch, null);
+
+  second.send({ type: 'ready', on: false });
+  await first.until((view) => !view.ready && view.mine === null, 'changing it opens it up for the whole team');
+  await host.until((view) => view.stakes.entries[0].wager === null);
+});
+
+test('a phone that takes back its stake before a teammate agrees leaves the team unlocked', async (t) => {
+  const { world, host, phones } = await startedGame(t);
+  await host.act('round', { to: 'last' });
+  const second = await world.connect('phone', { team: '1' });
+  phones[1].send({ type: 'stake', amount: 100 });
+  await phones[1].until((view) => view.mine === 100);
+  phones[1].send({ type: 'ready', on: false });
+  await phones[1].until((view) => view.mine === null);
+  second.send({ type: 'stake', amount: 200 });
+  await second.until((view) => view.mine === 200);
+  assert.equal(second.view.mismatch, null, 'a stake that was taken back cannot clash');
+  phones[1].send({ type: 'ready', on: true });
+  await phones[1].until((_, { refusals }) => refusals.length === 1);
 });
 
 test('a stake the host enters counts as locked in', async (t) => {
@@ -163,20 +207,20 @@ test('a tie has two winners', async (t) => {
   assert.deepEqual(tv.view.standings.map(({ place }) => place), [1, 1, 3]);
 });
 
-test('teams see only the category before they stake, and a low score can still stake the minimum', async (t) => {
+test('teams stake blind, without even the category, and a low score can still stake the minimum', async (t) => {
   const { host, tv, phones } = await startedGame(t, { content: knockOutQuiz() });
   await host.act('score', { team: '1', points: 2500 });
   await host.act('round', { to: 'last' });
   await tv.until((view) => view.stakes?.step === 'pick');
   assert.equal(phones[1].view.state, 'wait');
   assert.deepEqual(host.view.stakes.choices.map(({ category }) => category), ['Animals', 'Capitals', 'Rivers'], 'the planned one comes first');
-  assert.equal(tv.heard.includes('Animals'), false, 'the choice is the host\'s');
 
   await host.act('stakesPick', { question: 'zoo' });
   await phones[1].until((view) => view.state === 'wager');
-  await tv.until((view) => view.stakes.category === 'Animals');
+  await tv.until((view) => view.stakes.step === 'wager');
+  assert.equal(tv.view.stakes.format, undefined, 'not even the kind of question');
   for (const { heard } of [tv, ...Object.values(phones)]) {
-    for (const early of ['Line them up', 'Put them in order', 'Ant', 'Capitals', 'Peru']) assert.equal(heard.includes(early), false, early);
+    for (const early of ['Animals', 'Line them up', 'Put them in order', 'Ant', 'Capitals', 'Peru']) assert.equal(heard.includes(early), false, early);
   }
   assert.deepEqual(host.view.stakes.entries.map(({ max }) => max), [2500, 1000, 1000]);
 });
@@ -197,7 +241,7 @@ test('a question that went wrong can be swapped until somebody goes for it, and 
   await host.act('stakesSwap');
   assert.deepEqual(host.view.stakes.choices.map(({ id, used }) => [id, used]), [['zoo', true], ['capitals', false], ['rivers', false]]);
   await host.act('stakesPick', { question: 'rivers' });
-  await phones[1].until((view) => view.state === 'wager' && view.category === 'Rivers' && view.wager === 0);
+  await phones[1].until((view) => view.state === 'wager' && view.wager === 0);
 
   await host.undo();
   await host.undo();

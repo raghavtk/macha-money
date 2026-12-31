@@ -83,14 +83,13 @@ export function quiz() {
     ...Object.fromEntries(Object.entries(CATEGORIES()).map(([id, category]) => [`categories/${id}.json`, category])),
     'rapid-fire.json': {
       title: 'Quick ones',
-      rule: 'Answer as many as you can.',
+      rule: 'Name what the survey said.',
       hostRule: 'hidden rule for the host',
       secondsPerTeam: 60,
-      pointsPerAnswer: 100,
-      sets: ['x', 'y', 'z', 'w'].map((id) => ({
-        id,
-        title: `Envelope ${id}`,
-        questions: [1, 2, 3].map((n) => ({ prompt: `Quick ${id}${n}`, answer: `hidden quick answer ${id}${n}` })),
+      questions: [1, 2, 3].map((n) => ({
+        prompt: `Quick ${n}`,
+        hostNote: 'hidden note',
+        answers: [{ answer: `hidden Top ${n}`, points: 40 }, { answer: `hidden Middle ${n}`, points: 25 }, { answer: `hidden Last ${n}`, points: 5 }],
       })),
     },
     'stakes.json': {

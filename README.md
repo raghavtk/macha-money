@@ -110,10 +110,9 @@ Refreshing either page brings the game back. Do not use a private window or clea
 | `1` to `4` | That team buzzed first |
 | `R` / `W` | Right / Wrong |
 | `A` | Reveal the answer |
-| `P` | Pass, in Rapid Fire |
+| `B` | Back a question, in Rapid Fire |
 | `U` or `Ctrl`+`Z` | Undo |
 | `M` | Sound on or off |
-| `A` to `D` | Open an envelope in Rapid Fire |
 | `A` to `E` | Enter the order a team says, in a stakes round |
 
 The keys work while the host window is the one you last clicked.
@@ -124,9 +123,9 @@ The order comes from `rounds` in `content/show.json`. As planned: board 1, stake
 
 - **Buzzers:** they are locked when a question goes up. The host reads it out, then opens them for everyone at once. A question's clock also starts then. For a question that is read out as a story, open them first, so teams can buzz while you read.
 - **Boards:** the first team to buzz answers. Right adds the points. Wrong takes them away, locks that team out of the clue and opens it for a steal straight away.
-- **Stakes:** every team sees the category and stakes points in secret. Then the question goes up, and the first team to buzz answers for its own stake. Right wins the stake. Wrong loses it, locks that team out and lets the others steal for theirs. A team that never buzzes keeps its points. A team can stake up to its whole score, or up to `minimumMaxStake` if its score is lower than that.
+- **Stakes:** every team stakes points in secret, before it knows anything about the question, not even a category. With phone buzzers, two phones on a team each lock in a stake, and they must match. If they don't, both phones say **Not matching** and the team enters it again. A team with fewer than two phones tells the host, who types its stake, and what the host types counts as locked in. Once the stakes are in, the question goes up, and the first team to buzz answers for its own stake. Right wins the stake. Wrong loses it, locks that team out and lets the others steal for theirs. A team that never buzzes keeps its points. A team can stake up to its whole score, or up to `minimumMaxStake` if its score is lower than that.
 - **Knock-out:** after a stakes round with `knockOut` on, the host sends the team in last place out of the game. If teams tie for last, the host chooses. The host can also keep everyone in. Two teams always reach the finale, so with three teams nobody goes out after the second stakes round.
-- **Rapid Fire:** the team with the lowest score picks an envelope first. Each team gets one timed run. Passes and wrong answers cost nothing.
+- **Rapid Fire:** played like a survey show. Every team answers the same questions out loud, one team at a time, against its own clock, lowest score first. The TV shows the question the host is on. **Next** and **Back** move between questions, so a team that passes can come back to one. Type in what each team said on the host screen, during its turn or after. The box suggests the survey's answers, and a match ignores upper and lower case, spaces and punctuation. Anything that is not on the survey scores 0. While a team plays, the host screen shows what the teams before it said, and marks a repeat, so you can tell them. Once every team has played, **Start the reveal** goes question by question: one team's answer, then the points the survey gave it, then the next team's. The points go on the scores as they come out.
 
 Every host action can be undone, one step at a time, up to 80 steps back. The undo button says what it will undo. To correct a score, click the team's score on the host screen.
 
@@ -138,8 +137,8 @@ Everything is in the `content` folder. Save a file, and the game picks up the ch
 | --- | --- |
 | `show.json` | The name of the show, and the rounds in order |
 | `categories/<id>.json` | One category: its questions, easiest first, and its backups |
-| `stakes.json` | The questions for the stakes rounds |
-| `rapid-fire.json` | The envelopes for Rapid Fire |
+| `stakes.json` | The questions for the stakes rounds. A question's `category` is optional, and only the host sees it |
+| `rapid-fire.json` | The survey questions for Rapid Fire |
 
 ### Move a category to another board
 
@@ -193,6 +192,31 @@ Reorder, add or remove entries in `rounds`. Each has a `name` and a `type`:
 - `board` needs `points` and `categories`.
 - `stakes` can have `knockOut` and `question`, the `id` of the question planned for it. The host can still pick another.
 - `rapid` uses `rapid-fire.json`.
+
+### Write the Rapid Fire survey
+
+Every team gets the same questions. A question can have as many survey answers as you like, each with the points it is worth, which is usually how many people in the survey gave it:
+
+```json
+{
+  "title": "Rapid Fire",
+  "rule": "Name what the survey said.",
+  "secondsPerTeam": 60,
+  "questions": [
+    {
+      "prompt": "Name something people do at a traffic signal",
+      "hostNote": "Only the host sees this",
+      "answers": [
+        { "answer": "Check phone", "points": 38 },
+        { "answer": "Honk", "points": 27 },
+        { "answer": "Sell flowers", "points": 12 }
+      ]
+    }
+  ]
+}
+```
+
+`rule` and `hostNote` are optional, and so is `hostRule`, a rule only the host sees. Points are whole numbers above 0. The survey answers never go on the TV, only what the teams said.
 
 The winner comes after the last round, whatever kind it is.
 

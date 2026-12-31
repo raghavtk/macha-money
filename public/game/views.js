@@ -5,9 +5,9 @@
 
 import { raceOf, worthTo } from './basics.js';
 import { buzzersOpen, clueKey, cluesLeft, findClue, sparesLeft, teamsLeft } from './game.js';
-import { asked, nextInRapid, rightCount } from './rapid.js';
+import { answering, isShown, matchOf, nextInRapid, pointsFor, questionsOf, revealSteps, sameWords } from './rapid.js';
 import { boardOf, boardsOf, neighbours, roundNow, roundsOf } from './rounds.js';
-import { allShown, countCorrect, cutsLast, knockOutChoices, maxWager, stakesChoices, thingsToShow } from './stakes.js';
+import { allShown, countCorrect, cutsLast, knockOutChoices, labelOf, maxWager, stakesChoices, thingsToShow } from './stakes.js';
 
 const LETTERS = 'ABCDEFGHIJ';
 
@@ -106,34 +106,41 @@ function tvClue(content, game, now) {
 
 function tvRapid(content, game) {
   const { rapidFire } = content;
-  const { turn, done } = game.rapid;
+  const { turn, done, shown } = game.rapid;
+  const questions = questionsOf(game, content);
   const view = {
     title: rapidFire?.title ?? '',
     rule: rapidFire?.rule ?? '',
     seconds: rapidFire?.secondsPerTeam ?? 0,
+    total: questions.length,
     next: nextInRapid(game)?.id ?? null,
-    envelopes: (rapidFire?.sets ?? []).map((set, i) => {
-      const result = done.find((r) => r.set === set.id);
-      return { letter: LETTERS[i], title: set.title, team: result?.team ?? (turn?.set === set.id ? turn.team : null), right: result?.right ?? null };
-    }),
+    played: done,
     turn: null,
+    reveal: null,
   };
-  if (!turn) return view;
+  if (turn) {
+    view.turn = { id: turn.id, team: turn.team, step: turn.step, timer: turn.timer, at: turn.at };
+    // One question at a time while the clock is on, and only the one the host is on.
+    if (turn.step === 'running') view.turn.prompt = questions[turn.at].prompt;
+  }
+  if (shown === null) return view;
 
-  view.turn = {
-    id: turn.id,
-    team: turn.team,
-    title: turn.title,
-    step: turn.step,
-    timer: turn.timer,
-    total: turn.questions.length,
-    marks: turn.marks,
-    right: rightCount(turn),
-    points: rightCount(turn) * turn.points,
+  // The survey stays secret. Only what a team said, and what it scored, comes out, one step at a time.
+  const steps = revealSteps(game);
+  view.reveal = {
+    next: steps[shown] ?? null,
+    last: steps[shown - 1] ?? null,
+    rows: questions.map(({ prompt }, question) => ({
+      prompt,
+      cells: done.map((team) => {
+        const cell = {};
+        if (isShown(game, team, question)) cell.said = game.rapid.answers[team]?.[question] ?? '';
+        if (isShown(game, team, question, 'points')) cell.points = pointsFor(game, team, question);
+        return cell;
+      }),
+    })),
+    totals: done.map((team) => questions.reduce((sum, _, question) => sum + (isShown(game, team, question, 'points') ? pointsFor(game, team, question) : 0), 0)),
   };
-  // One question at a time while the clock is on. The answers come after the bell.
-  if (turn.step === 'running') view.turn.prompt = turn.questions[turn.marks.length].prompt;
-  if (turn.step === 'over') view.turn.heard = turn.questions.slice(0, turn.heard).map(({ prompt, answer }) => ({ prompt, answer }));
   return view;
 }
 
@@ -160,15 +167,11 @@ function tvStakes({ content, game, drafts }) {
   const view = stakesRound(content, game);
   if (!quiz) return view;
 
-  // Teams stake on the category alone, so nothing else goes out until the stakes are in.
-  Object.assign(view, {
-    category: quiz.category,
-    format: quiz.format,
-    toShow: thingsToShow(quiz),
-    ready: game.teams.filter(({ id }) => drafts.ready[id]).map(({ id }) => id),
-  });
+  // Teams stake blind, so nothing about the question goes out until the stakes are in.
+  view.ready = game.teams.filter(({ id }) => drafts.ready[id]).map(({ id }) => id);
   if (stakes.step === 'wager') return view;
 
+  Object.assign(view, { format: quiz.format, toShow: thingsToShow(quiz) });
   view.title = quiz.title ?? '';
   if (quiz.format === 'order') {
     view.needed = quiz.correctNeeded;
@@ -216,7 +219,7 @@ export function phoneView(session, client) {
   if (game.phase !== 'winner' && teams.find(({ id }) => id === me).out) return { ...view, state: 'out' };
   if (raceOf(game)) return { ...view, ...phoneRace(game, client, now) };
   if (game.phase === 'rapid') return { ...view, ...phoneRapid(game, me) };
-  if (game.phase === 'stakes' && content) return { ...view, ...phoneStakes(session, me) };
+  if (game.phase === 'stakes' && content) return { ...view, ...phoneStakes(session, me, client) };
   if (game.phase === 'winner') {
     const { place } = standings(game).find((row) => row.team === me);
     return { ...view, state: place === 1 ? 'champion' : 'runnerUp', place };
@@ -241,17 +244,26 @@ function phoneRace(game, client, now) {
 }
 
 function phoneRapid(game, me) {
-  const { turn } = game.rapid;
-  if (!turn) return { state: nextInRapid(game)?.id === me ? 'rapidPick' : 'wait' };
+  const { turn, shown } = game.rapid;
+  if (!turn) return { state: shown === null && nextInRapid(game)?.id === me ? 'rapidNext' : 'wait' };
   if (turn.team !== me || turn.step === 'over') return { state: 'wait' };
   return { state: turn.step === 'ready' ? 'rapidReady' : 'rapidGo' };
 }
 
-function phoneStakes(session, me) {
+function phoneStakes(session, me, client) {
   const { content, game, drafts } = session;
   const { stakes } = game;
   if (stakes.step === 'wager') {
-    return { state: 'wager', category: stakes.quiz.category, wager: drafts.wagers[me] ?? 0, max: maxWager(game, content, me), ready: Boolean(drafts.ready[me]) };
+    // A phone sees its own entry, but never what a teammate has entered until they disagree.
+    const mine = drafts.entries[me]?.[client.id];
+    return {
+      state: 'wager',
+      wager: drafts.wagers[me] ?? 0,
+      max: maxWager(game, content, me),
+      ready: Boolean(drafts.ready[me]),
+      mine: mine ?? null,
+      mismatch: drafts.mismatch[me] ?? null,
+    };
   }
   return stakes.winner === me ? { state: 'won', points: stakes.wagers[me] } : { state: 'wait' };
 }
@@ -346,15 +358,34 @@ function hostClue({ content, game }, now) {
 
 function hostRapid({ content, game }) {
   const { rapidFire } = content;
-  const { turn, done } = game.rapid;
+  const { turn, done, shown, answers } = game.rapid;
+  const teams = answering(game);
+  const steps = revealSteps(game);
+  const questions = questionsOf(game, content).map((question, i) => ({
+    prompt: question.prompt,
+    note: question.hostNote,
+    survey: [...question.answers].sort((a, b) => b.points - a.points),
+    // In the order the teams played, so a repeat is flagged on the team that said it second.
+    said: teams.map((team, k) => {
+      const text = answers[team]?.[i] ?? '';
+      const match = matchOf(question, text);
+      const words = sameWords(text);
+      const repeats = words ? teams.slice(0, k).filter((other) => sameWords(answers[other]?.[i] ?? '') === words) : [];
+      return { team, text, points: match?.points ?? 0, match: Boolean(match), repeats, shown: isShown(game, team, i) };
+    }),
+  }));
   return {
     title: rapidFire?.title ?? 'This round is no longer in the questions',
     rule: rapidFire?.hostRule ?? rapidFire?.rule,
     seconds: rapidFire?.secondsPerTeam,
     next: nextInRapid(game)?.id ?? null,
     done,
-    sets: (rapidFire?.sets ?? []).map(({ id, title }) => ({ id, title, used: done.find((r) => r.set === id)?.team ?? null })),
-    turn: turn && { ...turn, asked: asked(turn), right: rightCount(turn), live: Boolean(turn.timer.endsAt) },
+    questions,
+    blank: questions.reduce((sum, { said }) => sum + said.filter(({ team, text }) => done.includes(team) && !text).length, 0),
+    turn: turn && { id: turn.id, team: turn.team, step: turn.step, at: turn.at, timer: turn.timer, live: Boolean(turn.timer.endsAt) },
+    shown,
+    steps: steps.length,
+    upNext: shown === null ? null : steps[shown] ?? null,
   };
 }
 
@@ -367,7 +398,7 @@ function hostStakes({ content, game, drafts }) {
     view.choices = choices.map(({ question: q, used }) => ({
       id: q.id,
       used,
-      category: q.category,
+      category: labelOf(q),
       prompt: q.format === 'order' ? `${q.title}: ${q.itemsOldestFirst.length} things to put in order` : q.prompt,
       answer: q.answer,
       note: q.hostNote,
@@ -380,7 +411,7 @@ function hostStakes({ content, game, drafts }) {
   return {
     ...view,
     format: quiz.format,
-    category: quiz.category,
+    category: labelOf(quiz),
     title: quiz.title,
     rule: quiz.rule,
     prompt: quiz.prompt,
@@ -402,6 +433,8 @@ function hostStakes({ content, game, drafts }) {
       order: toLetters(stakes, orderOf(id)),
       correct: countCorrect(orderOf(id)),
       ready: Boolean(drafts.ready[id]),
+      entered: Object.values(drafts.entries[id] ?? {}),
+      mismatch: drafts.mismatch[id]?.amounts ?? null,
     })),
   };
 }

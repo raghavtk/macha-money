@@ -1,11 +1,14 @@
-// A stakes round. Every team stakes points in secret on a category alone. Then
-// one question goes up, and the teams race for it exactly as they do for a clue,
-// except that each team plays for its own stake. The question is either plain
-// text or things to put in order. Afterwards the lowest team can be knocked out,
-// if the round says so.
+// A stakes round. Every team stakes points in secret, without knowing anything
+// about the question. Then the question goes up, and the teams race for it
+// exactly as they do for a clue, except that each team plays for its own stake.
+// The question is either plain text or things to put in order. Afterwards the
+// lowest team can be knocked out, if the round says so.
 
 import { inPhase, lowest, playing, refuse, teamOf } from './basics.js';
 import { boardsOf, neighbours, roundNow } from './rounds.js';
+
+/** How the host tells the questions apart. The teams never see it. */
+export const labelOf = (question) => question.category ?? question.title ?? question.prompt;
 
 /** The questions the host can choose from. The one planned for this round comes first. */
 export function stakesChoices(game, content) {
@@ -68,10 +71,10 @@ export const raceOver = ({ quiz }) => ({ step: 'reveal', shown: quiz.format === 
 export const stakesActions = {
   stakesPick(game, { question: id }, env) {
     inPhase(game, 'stakes');
-    if (game.stakes.step !== 'pick') refuse('The category is already on the TV. Undo to change it.');
+    if (game.stakes.step !== 'pick') refuse('The question is already picked. Undo to change it.');
     const { question, used } = stakesChoices(game, env.content).find((choice) => choice.question.id === id) ?? refuse('That question is no longer in the file.');
     if (used) refuse('That question has been used.');
-    return { game: ask(game, question, env), label: `pick ${question.category}`, cue: { kind: 'stakes' } };
+    return { game: ask(game, question, env), label: `pick ${labelOf(question)}`, cue: { kind: 'stakes' } };
   },
 
   /** For a question that went wrong, such as an answer said out loud. Everyone stakes again on another. */
