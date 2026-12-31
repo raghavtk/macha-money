@@ -9,7 +9,7 @@ import { boardOf, boardsOf, roundsOf } from './rounds.js';
 import { allSettled, knockOutChoices, stakesActions, startStakes } from './stakes.js';
 
 export const COLOURS = ['marigold', 'sky', 'parrot', 'rani', 'jacaranda', 'jasmine'];
-const DEFAULT_NAMES = ['Majestic', 'Malleshwaram', 'Whitefield', 'Hebbal'];
+const DEFAULT_NAMES = ['Malleswaram', 'Jayanagar', 'Indiranagar', 'Hebbal'];
 export const MAX_NAME = 18;
 
 export function createGame(teams = defaultTeams(3)) {

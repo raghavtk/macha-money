@@ -33,7 +33,7 @@ test('every team answers, and nobody wins or loses until the answer is out', asy
   assert.deepEqual(host.view.stakes.unmarked, ['3']);
   host.send({ type: 'stakesNext', rev: host.view.rev });
   await host.until((_, { refusals }) => refusals.length === 1);
-  assert.match(host.refusals[0], /Mark every team first.*Whitefield/);
+  assert.match(host.refusals[0], /Mark every team first.*Indiranagar/);
 
   await host.act('stakesMark', { team: '3', verdict: 'right' });
   await host.act('stakesNext');
