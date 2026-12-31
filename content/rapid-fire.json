@@ -1,92 +1,230 @@
 {
   "title": "Rapid Fire",
-  "rule": "Name what the survey said.",
+  "rule": "Send your answers to Tushar on WhatsApp, with the question number. Name what the survey said.",
   "secondsPerTeam": 90,
   "questions": [
     {
       "prompt": "Name an occupation in which you trust a woman more than a man.",
       "answers": [
-        { "answer": "Nurse", "points": 20 },
-        { "answer": "Doctor/Dentist", "points": 19 },
-        { "answer": "Beautician/Hair", "points": 9 },
-        { "answer": "Nanny/Day care", "points": 7 },
-        { "answer": "Teacher", "points": 6 },
-        { "answer": "Politician", "points": 5 },
-        { "answer": "Massage therapist", "points": 4 }
+        {
+          "answer": "Nurse",
+          "points": 20
+        },
+        {
+          "answer": "Doctor/Dentist",
+          "points": 19
+        },
+        {
+          "answer": "Beautician/Hair",
+          "points": 9
+        },
+        {
+          "answer": "Nanny/Day care",
+          "points": 7
+        },
+        {
+          "answer": "Teacher",
+          "points": 6
+        },
+        {
+          "answer": "Politician",
+          "points": 5
+        },
+        {
+          "answer": "Massage therapist",
+          "points": 4
+        }
       ]
     },
     {
       "prompt": "Name something you find in a breakfast buffet.",
       "answers": [
-        { "answer": "Eggs", "points": 25 },
-        { "answer": "Bacon", "points": 24 },
-        { "answer": "Sausage", "points": 19 },
-        { "answer": "Potatoes/Hash Browns", "points": 12 },
-        { "answer": "Juice", "points": 7 },
-        { "answer": "Coffee", "points": 6 },
-        { "answer": "Melon", "points": 2 },
-        { "answer": "Cereal", "points": 2 }
+        {
+          "answer": "Eggs",
+          "points": 25
+        },
+        {
+          "answer": "Bacon",
+          "points": 24
+        },
+        {
+          "answer": "Sausage",
+          "points": 19
+        },
+        {
+          "answer": "Potatoes/Hash Browns",
+          "points": 12
+        },
+        {
+          "answer": "Juice",
+          "points": 7
+        },
+        {
+          "answer": "Coffee",
+          "points": 6
+        },
+        {
+          "answer": "Melon",
+          "points": 2
+        },
+        {
+          "answer": "Cereal",
+          "points": 2
+        }
       ]
     },
     {
       "prompt": "Name something you'd do in front of a mirror.",
       "answers": [
-        { "answer": "Brush teeth", "points": 26 },
-        { "answer": "Brush hair", "points": 23 },
-        { "answer": "Pop a pimple/zit", "points": 19 },
-        { "answer": "Check your outfit", "points": 17 },
-        { "answer": "Practice dance moves", "points": 15 }
+        {
+          "answer": "Brush teeth",
+          "points": 26
+        },
+        {
+          "answer": "Brush hair",
+          "points": 23
+        },
+        {
+          "answer": "Pop a pimple/zit",
+          "points": 19
+        },
+        {
+          "answer": "Check your outfit",
+          "points": 17
+        },
+        {
+          "answer": "Practice dance moves",
+          "points": 15
+        }
       ]
     },
     {
       "prompt": "Name something people tend to fall out of.",
       "answers": [
-        { "answer": "Tree", "points": 36 },
-        { "answer": "Love", "points": 25 },
-        { "answer": "Bed", "points": 21 },
-        { "answer": "Chair", "points": 12 },
-        { "answer": "Car", "points": 6 }
+        {
+          "answer": "Tree",
+          "points": 36
+        },
+        {
+          "answer": "Love",
+          "points": 25
+        },
+        {
+          "answer": "Bed",
+          "points": 21
+        },
+        {
+          "answer": "Chair",
+          "points": 12
+        },
+        {
+          "answer": "Car",
+          "points": 6
+        }
       ]
     },
     {
       "prompt": "Name a reason to celebrate a party.",
       "answers": [
-        { "answer": "Graduation", "points": 32 },
-        { "answer": "Wedding", "points": 26 },
-        { "answer": "Holiday Party", "points": 20 },
-        { "answer": "Bar Mitzvah", "points": 14 },
-        { "answer": "Bachelor/Bachelorette", "points": 8 }
+        {
+          "answer": "Graduation",
+          "points": 32
+        },
+        {
+          "answer": "Wedding",
+          "points": 26
+        },
+        {
+          "answer": "Holiday Party",
+          "points": 20
+        },
+        {
+          "answer": "Bar Mitzvah",
+          "points": 14
+        },
+        {
+          "answer": "Bachelor/Bachelorette",
+          "points": 8
+        }
       ]
     },
     {
       "prompt": "Name hot things.",
       "answers": [
-        { "answer": "Fire", "points": 26 },
-        { "answer": "Coffee", "points": 24 },
-        { "answer": "Tea", "points": 21 },
-        { "answer": "Stove", "points": 16 },
-        { "answer": "Fireplace", "points": 13 }
+        {
+          "answer": "Fire",
+          "points": 26
+        },
+        {
+          "answer": "Coffee",
+          "points": 24
+        },
+        {
+          "answer": "Tea",
+          "points": 21
+        },
+        {
+          "answer": "Stove",
+          "points": 16
+        },
+        {
+          "answer": "Fireplace",
+          "points": 13
+        }
       ]
     },
     {
       "prompt": "Fill in the blank: Hold the ____.",
       "answers": [
-        { "answer": "Phone", "points": 26 },
-        { "answer": "Door", "points": 14 },
-        { "answer": "Mayo", "points": 10 },
-        { "answer": "Elevator", "points": 9 },
-        { "answer": "Line", "points": 6 }
+        {
+          "answer": "Phone",
+          "points": 26
+        },
+        {
+          "answer": "Door",
+          "points": 14
+        },
+        {
+          "answer": "Mayo",
+          "points": 10
+        },
+        {
+          "answer": "Elevator",
+          "points": 9
+        },
+        {
+          "answer": "Line",
+          "points": 6
+        }
       ]
     },
     {
       "prompt": "You know a guy is really into you if he kisses your what?",
       "answers": [
-        { "answer": "Forehead/head", "points": 30 },
-        { "answer": "Cheek", "points": 22 },
-        { "answer": "Neck", "points": 15 },
-        { "answer": "Lips", "points": 14 },
-        { "answer": "Hand", "points": 11 },
-        { "answer": "Ears", "points": 7 }
+        {
+          "answer": "Forehead/head",
+          "points": 30
+        },
+        {
+          "answer": "Cheek",
+          "points": 22
+        },
+        {
+          "answer": "Neck",
+          "points": 15
+        },
+        {
+          "answer": "Lips",
+          "points": 14
+        },
+        {
+          "answer": "Hand",
+          "points": 11
+        },
+        {
+          "answer": "Ears",
+          "points": 7
+        }
       ]
     }
   ]

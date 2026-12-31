@@ -135,8 +135,8 @@ const SCREENS = {
   lost: () => shout(signed(-view.points), 'Not this time.'),
   stakesAnswer: () => shout('ANSWER', 'Every team answers. When it is your turn, say yours out loud.'),
   rapidNext: () => shout('UP NEXT', 'Your team plays next. The host starts your turn.'),
-  rapidReady: () => shout('READY?', 'Your whole team can answer. Say pass to skip.'),
-  rapidGo: () => shout('SHOUT!', 'Say your answers out loud. Say pass to skip.'),
+  rapidReady: () => shout('READY?', 'Send your answers on WhatsApp, with the question number. Say “next” to move on.'),
+  rapidGo: () => shout('TYPE!', 'Send your answers on WhatsApp, with the question number. Say “next” to move on.'),
   champion: () => shout('YOU WON', 'Drinks are on everyone else'),
   runnerUp: () => shout(`No. ${view.place}`, 'Same bus next year?'),
 

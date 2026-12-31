@@ -610,7 +610,7 @@ const RAPID = {
   },
   ready: {
     build: (el, { seconds, total, turn }) => el.append(h('div', { class: 'intro' },
-      h('h2', {}, team(turn.team).name), h('p', {}, h('b', {}, `${seconds} seconds, ${total} questions`)), h('p', {}, 'Say pass to skip one. The host can come back to it.'))),
+      h('h2', {}, team(turn.team).name), h('p', {}, h('b', {}, `${seconds} seconds, ${total} questions`)), h('p', {}, 'Send your answers on WhatsApp, with the question number. Say “next” to move on. The host can come back to one.'))),
   },
   running: {
     build(el, { title, total, turn }) {
